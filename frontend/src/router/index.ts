@@ -1,17 +1,34 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import DashboardPage from '@/pages/DashboardPage.vue'
 import PlaceholderPage from '@/pages/PlaceholderPage.vue'
+import LoginPage from '@/pages/auth/LoginPage.vue'
+import RegisterPage from '@/pages/auth/RegisterPage.vue'
+import { currentUser, initializeAuth } from '@/auth'
 
 const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: '/', name: 'home', component: DashboardPage },
+    { path: '/login', name: 'login', component: LoginPage, meta: { guestOnly: true } },
+    { path: '/register', name: 'register', component: RegisterPage, meta: { guestOnly: true } },
+    { path: '/', name: 'home', component: DashboardPage, meta: { requiresAuth: true } },
     {
       path: '/:section(history|analytics|reports|profile)',
       name: 'placeholder',
       component: PlaceholderPage,
+      meta: { requiresAuth: true },
     },
   ],
+})
+
+router.beforeEach(async (to) => {
+  await initializeAuth()
+  if (to.meta.requiresAuth && !currentUser.value) {
+    return { name: 'login', query: { redirect: to.fullPath } }
+  }
+  if (to.meta.guestOnly && currentUser.value) {
+    return { name: 'home' }
+  }
+  return true
 })
 
 export default router

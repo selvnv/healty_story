@@ -16,6 +16,19 @@ services:
     networks:
       - internal
 
+  migrate:
+    build:
+      context: ./backend
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    environment:
+      DATABASE_URL: postgresql+psycopg://health_tracker:${DB_PASSWORD}@db:5432/health_tracker
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - internal
+
   app:
     build:
       context: ./backend
@@ -25,10 +38,14 @@ services:
       APP_ENVIRONMENT: ${APP_ENVIRONMENT:-development}
       DATABASE_URL: postgresql+psycopg://health_tracker:${DB_PASSWORD}@db:5432/health_tracker
       REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:-false}
+      SECRET_KEY: ${SECRET_KEY:-development-only-change-me-please-32-chars}
+      SECURE_COOKIES: ${SECURE_COOKIES:-false}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     depends_on:
       db:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8000/api/v1/health/ready"]
       interval: 10s

@@ -13,7 +13,7 @@ logs:
 	docker compose logs -f --tail=100
 
 migrate:
-	docker compose exec app alembic upgrade head
+	docker compose run --rm migrate
 
 test:
 	cd backend && pytest

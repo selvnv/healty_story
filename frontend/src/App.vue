@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { RouterLink, RouterView } from 'vue-router'
+import { RouterLink, RouterView, useRouter } from 'vue-router'
 import AppIcon from './components/AppIcon.vue'
 import { getReadinessStatus, type ReadinessStatus } from './api/system'
+import { currentUser, signOut } from './auth'
 
+const router = useRouter()
 const apiStatus = ref<'checking' | 'ready' | 'unavailable'>('checking')
 const readiness = ref<ReadinessStatus | null>(null)
+const signingOut = ref(false)
 
 const navigation = [
   { to: '/', label: 'Главная', icon: 'home' },
@@ -14,6 +17,16 @@ const navigation = [
   { to: '/reports', label: 'Отчёты', icon: 'reports' },
   { to: '/profile', label: 'Профиль', icon: 'profile' },
 ]
+
+async function logout(): Promise<void> {
+  signingOut.value = true
+  try {
+    await signOut()
+    await router.replace('/login')
+  } finally {
+    signingOut.value = false
+  }
+}
 
 onMounted(async () => {
   try {
@@ -40,17 +53,18 @@ onMounted(async () => {
           <span v-else-if="apiStatus === 'ready'">Система работает</span>
           <span v-else>API недоступен</span>
         </span>
-        <button class="icon-button" type="button" title="Настройки появятся позже" disabled>
-          <AppIcon name="settings" />
+        <span v-if="currentUser" class="topbar-email">{{ currentUser.email }}</span>
+        <button v-if="currentUser" class="icon-button signout-button" type="button" title="Выйти" :disabled="signingOut" @click="logout">
+          <AppIcon name="logout" />
         </button>
       </div>
     </header>
 
-    <main class="main-content">
+    <main class="main-content" :class="{ 'auth-main-content': !currentUser }">
       <RouterView />
     </main>
 
-    <nav class="bottom-nav" aria-label="Основная навигация">
+    <nav v-if="currentUser" class="bottom-nav" aria-label="Основная навигация">
       <RouterLink v-for="item in navigation" :key="item.to" :to="item.to" class="nav-item">
         <AppIcon :name="item.icon" :size="21" />
         <span>{{ item.label }}</span>
@@ -59,7 +73,7 @@ onMounted(async () => {
 
     <footer class="app-footer">
       <span>Health Tracker · проект в разработке</span>
-      <span v-if="readiness">API v0.1.0 · БД подключена</span>
+      <span v-if="readiness">API v0.2.0 · БД подключена</span>
     </footer>
   </div>
 </template>

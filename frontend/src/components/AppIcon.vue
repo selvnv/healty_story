@@ -8,6 +8,7 @@ const symbols: Record<string, string> = {
   reports: '▤',
   profile: '◉',
   settings: '⚙',
+  logout: '↗',
 }
 </script>
 

@@ -8,21 +8,38 @@ export class ApiError extends Error {
   }
 }
 
-export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(`/api/v1${path}`, {
-    ...init,
-    credentials: 'include',
-    headers: {
-      Accept: 'application/json',
-      ...(init.body ? { 'Content-Type': 'application/json' } : {}),
-      ...init.headers,
-    },
-  })
+interface ErrorBody {
+  detail?: string | Array<{ msg?: string }>
+}
 
-  if (!response.ok) {
-    const body = await response.json().catch(() => null) as { detail?: string } | null
-    throw new ApiError(body?.detail ?? `API request failed (${response.status})`, response.status)
+export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  let response: Response
+  const headers = new Headers(init.headers)
+  headers.set('Accept', 'application/json')
+  if (init.body && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json')
+  }
+  try {
+    response = await fetch(`/api/v1${path}`, {
+      ...init,
+      credentials: 'include',
+      headers,
+    })
+  } catch {
+    throw new ApiError('Не удалось связаться с сервером', 0)
   }
 
+  if (!response.ok) {
+    const body = await response.json().catch(() => null) as ErrorBody | null
+    const detail = body?.detail
+    const message = typeof detail === 'string'
+      ? detail
+      : Array.isArray(detail)
+        ? detail.map((item) => item.msg).filter(Boolean).join('. ')
+        : `Ошибка запроса (${response.status})`
+    throw new ApiError(message, response.status)
+  }
+
+  if (response.status === 204) return undefined as T
   return response.json() as Promise<T>
 }

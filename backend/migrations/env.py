@@ -6,8 +6,8 @@ from sqlalchemy import engine_from_config, pool
 from app.core.config import settings
 from app.core.database import Base
 
-# Import models here as they are introduced so Alembic can discover metadata.
-# from app.modules.auth import models  # noqa: F401
+# Import models so Alembic can discover their metadata.
+from app.modules.auth import models as auth_models  # noqa: F401
 
 config = context.config
 config.set_main_option("sqlalchemy.url", settings.database_url)
