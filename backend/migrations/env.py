@@ -8,6 +8,8 @@ from app.core.database import Base
 
 # Import models so Alembic can discover their metadata.
 from app.modules.auth import models as auth_models  # noqa: F401
+from app.modules.profile import models as profile_models  # noqa: F401
+from app.modules.weight import models as weight_models  # noqa: F401
 
 config = context.config
 config.set_main_option("sqlalchemy.url", settings.database_url)

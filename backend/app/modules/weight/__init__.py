@@ -1,0 +1,1 @@
+"""Weight measurement history module."""

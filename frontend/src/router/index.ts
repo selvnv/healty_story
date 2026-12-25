@@ -3,6 +3,7 @@ import DashboardPage from '@/pages/DashboardPage.vue'
 import PlaceholderPage from '@/pages/PlaceholderPage.vue'
 import LoginPage from '@/pages/auth/LoginPage.vue'
 import RegisterPage from '@/pages/auth/RegisterPage.vue'
+import ProfilePage from '@/pages/ProfilePage.vue'
 import { currentUser, initializeAuth } from '@/auth'
 
 const router = createRouter({
@@ -11,8 +12,9 @@ const router = createRouter({
     { path: '/login', name: 'login', component: LoginPage, meta: { guestOnly: true } },
     { path: '/register', name: 'register', component: RegisterPage, meta: { guestOnly: true } },
     { path: '/', name: 'home', component: DashboardPage, meta: { requiresAuth: true } },
+    { path: '/profile', name: 'profile', component: ProfilePage, meta: { requiresAuth: true } },
     {
-      path: '/:section(history|analytics|reports|profile)',
+      path: '/:section(history|analytics|reports)',
       name: 'placeholder',
       component: PlaceholderPage,
       meta: { requiresAuth: true },

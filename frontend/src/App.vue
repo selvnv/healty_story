@@ -73,7 +73,7 @@ onMounted(async () => {
 
     <footer class="app-footer">
       <span>Health Tracker · проект в разработке</span>
-      <span v-if="readiness">API v0.2.0 · БД подключена</span>
+      <span v-if="readiness">API v0.3.0 · БД подключена</span>
     </footer>
   </div>
 </template>
