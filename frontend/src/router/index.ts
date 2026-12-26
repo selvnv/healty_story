@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import DashboardPage from '@/pages/DashboardPage.vue'
-import PlaceholderPage from '@/pages/PlaceholderPage.vue'
+import ReportsPage from '@/pages/ReportsPage.vue'
 import HistoryPage from '@/pages/HistoryPage.vue'
 import JournalEntryPage from '@/pages/JournalEntryPage.vue'
 import LoginPage from '@/pages/auth/LoginPage.vue'
@@ -27,8 +27,8 @@ const router = createRouter({
     },
     {
       path: '/reports',
-      name: 'placeholder',
-      component: PlaceholderPage,
+      name: 'reports',
+      component: ReportsPage,
       meta: { requiresAuth: true },
     },
   ],

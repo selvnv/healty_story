@@ -10,6 +10,7 @@ from app.modules.auth import models as auth_models  # noqa: F401
 from app.modules.profile import models as profile_models  # noqa: F401
 from app.modules.weight import models as weight_models  # noqa: F401
 from app.modules.journal import models as journal_models  # noqa: F401
+from app.modules.ai_reports import models as ai_report_models  # noqa: F401
 
 
 @pytest.fixture

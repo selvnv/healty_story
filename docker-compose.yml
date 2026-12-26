@@ -41,6 +41,11 @@ services:
       SECRET_KEY: ${SECRET_KEY:-development-only-change-me-please-32-chars}
       SECURE_COOKIES: ${SECURE_COOKIES:-false}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_API_BASE_URL: ${AI_API_BASE_URL:-https://api.openai.com/v1}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-60}
+      AI_MAX_COMMENT_CHARS: ${AI_MAX_COMMENT_CHARS:-300}
     depends_on:
       db:
         condition: service_healthy
