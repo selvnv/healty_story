@@ -4,5 +4,6 @@ import router from './router'
 import './styles/main.css'
 import './styles/refinements.css'
 import './styles/biotech.css'
+import './styles/ark-pixel.css'
 
 createApp(App).use(router).mount('#app')

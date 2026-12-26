@@ -1,5 +1,6 @@
-Manrope Regular (400), Bold (700), original typeface.
-Source: https://github.com/sharanda/manrope
-Bundled as WOFF2, converted from the original TTF files; no outline changes.
-SIL Open Font License 1.1: OFL-Manrope.txt.
-Both weights verified against all 66 characters of the Russian alphabet.
+Ark Pixel 10px — 2026.11.10, proportional latin, Regular.
+Source: https://github.com/TakWolf/ark-pixel-font/releases/tag/2026.11.10
+Archive: ark-pixel-font-10px-proportional-otf.woff2-v2026.11.10.zip
+Original WOFF2 release file, unchanged.
+SIL Open Font License 1.1: OFL-Ark-Pixel.txt.
+All 66 Russian alphabet characters are present; U+2212 MINUS SIGN is not included and uses the system fallback font.

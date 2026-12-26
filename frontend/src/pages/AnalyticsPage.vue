@@ -211,7 +211,6 @@ onMounted(() => loadPreset('30d'))
 
       <section class="analytics-export-card">
         <div>
-          <p class="eyebrow">ТВОИ ДАННЫЕ ОСТАЮТСЯ ТВОИМИ</p>
           <h2>Выгрузить записи</h2>
           <p>Экспортируется только дневник за выбранный период. Профиль и данные аккаунта в файл не попадают.</p>
         </div>
@@ -225,11 +224,6 @@ onMounted(() => loadPreset('30d'))
         </div>
         <p v-if="exportError" class="journal-alert journal-alert-error" role="alert">{{ exportError }}</p>
       </section>
-
-      <p class="analytics-disclaimer">
-        Средние значения — описательная арифметика по четырёхуровневой шкале, а не медицинская оценка.
-        Графики показывают только сохранённые наблюдения и не объясняют причины изменений.
-      </p>
     </div>
   </section>
 </template>
