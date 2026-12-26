@@ -6,6 +6,7 @@ import JournalEntryPage from '@/pages/JournalEntryPage.vue'
 import LoginPage from '@/pages/auth/LoginPage.vue'
 import RegisterPage from '@/pages/auth/RegisterPage.vue'
 import ProfilePage from '@/pages/ProfilePage.vue'
+import AnalyticsPage from '@/pages/AnalyticsPage.vue'
 import { currentUser, initializeAuth } from '@/auth'
 
 const router = createRouter({
@@ -15,6 +16,7 @@ const router = createRouter({
     { path: '/register', name: 'register', component: RegisterPage, meta: { guestOnly: true } },
     { path: '/', name: 'home', component: DashboardPage, meta: { requiresAuth: true } },
     { path: '/profile', name: 'profile', component: ProfilePage, meta: { requiresAuth: true } },
+    { path: '/analytics', name: 'analytics', component: AnalyticsPage, meta: { requiresAuth: true } },
     { path: '/history', name: 'history', component: HistoryPage, meta: { requiresAuth: true } },
     {
       path: '/journal/:entryDate',
@@ -24,7 +26,7 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
-      path: '/:section(analytics|reports)',
+      path: '/reports',
       name: 'placeholder',
       component: PlaceholderPage,
       meta: { requiresAuth: true },
