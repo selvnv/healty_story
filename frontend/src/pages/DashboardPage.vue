@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import JournalForm from '@/components/journal/JournalForm.vue'
 import AppIcon from '@/components/AppIcon.vue'
+import InfoHint from '@/components/InfoHint.vue'
 import DashboardDetailLink from '@/components/DashboardDetailLink.vue'
 import PixelMoodIcon from '@/components/PixelMoodIcon.vue'
 import { getAnalyticsSummary, type AnalyticsSummary } from '@/api/analytics'
@@ -127,7 +128,7 @@ onMounted(loadOverview)
           <div class="dashboard-card-heading compact-heading">
             <div class="dashboard-heading-icon icon-teal"><AppIcon name="analytics" :size="24" /></div>
             <div>
-              <h2>Краткая статистика</h2>
+              <div class="heading-with-hint"><h2>Краткая статистика</h2><InfoHint label="Краткая статистика" text="Средние значения по сохранённым отметкам за последние 7 дней. Это описательная статистика, а не медицинская оценка." /></div>
               <p>За последние 7 дней</p>
             </div>
             <DashboardDetailLink to="/analytics" label="Открыть аналитику" />
@@ -150,7 +151,6 @@ onMounted(loadOverview)
             </div>
           </div>
           <p v-if="summary && summary.entries_count === 0" class="dashboard-stat-note">Пока недостаточно записей для сводки.</p>
-          <p v-else class="dashboard-stat-note">Средние значения по сохранённым отметкам, не медицинская оценка.</p>
         </section>
 
         <section class="dashboard-weight-card app-card">
@@ -178,17 +178,15 @@ onMounted(loadOverview)
           <div class="dashboard-card-heading compact-heading">
             <div class="dashboard-heading-icon icon-violet"><AppIcon name="robot" :size="25" /></div>
             <div><h2>AI-отчёт</h2></div>
+            <span class="report-status" :class="`is-${reportState}`" role="status">
+              <span class="status-dot"></span>
+              {{ reportState === 'ready' ? 'Готов' : reportState === 'empty' ? 'Нет отчётов' : reportState === 'loading' ? 'Загрузка…' : 'Ошибка загрузки' }}
+            </span>
             <DashboardDetailLink to="/reports" label="Перейти к отчётам" />
           </div>
-          <div class="dashboard-report-summary" role="status">
-            <span class="report-status" :class="`is-${reportState}`">
-              <span class="status-dot"></span>
-              {{ reportState === 'ready' ? 'Готов' : reportState === 'empty' ? 'Нет отчётов' : reportState === 'loading' ? 'Загрузка…' : 'Не удалось загрузить' }}
-            </span>
-            <template v-if="reportState === 'ready' && latestReport">
-              <small>Период последнего отчёта</small>
-              <strong>{{ formatDate(latestReport.period_start) }} — {{ formatDate(latestReport.period_end) }}</strong>
-            </template>
+          <div v-if="reportState === 'ready' && latestReport" class="dashboard-report-summary">
+            <small>Период:</small>
+            <strong>{{ formatDate(latestReport.period_start) }} — {{ formatDate(latestReport.period_end) }}</strong>
           </div>
         </section>
       </aside>

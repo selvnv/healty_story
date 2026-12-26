@@ -5,6 +5,7 @@ import { ApiError } from '@/api/client'
 import { getJournalEntries, getTodayEntry, type JournalEntry } from '@/api/journal'
 import PixelMoodIcon from '@/components/PixelMoodIcon.vue'
 import AppIcon from '@/components/AppIcon.vue'
+import InfoHint from '@/components/InfoHint.vue'
 
 type CalendarDay = {
   date: string
@@ -147,7 +148,7 @@ onMounted(initialize)
         <div class="history-calendar-toolbar">
           <div class="dashboard-card-heading">
             <div class="dashboard-heading-icon icon-blue"><AppIcon name="calendar" :size="24" /></div>
-            <div><h2>Календарь</h2><p v-if="loading" role="status">Загружаем месяц…</p><p v-else-if="monthLoaded">{{ entriesInMonth }} {{ entriesInMonth === 1 ? 'запись' : 'записей' }} в этом месяце</p></div>
+            <div><div class="heading-with-hint"><h2>Календарь</h2><InfoHint label="Календарь" text="Не обязательно заполнять каждый день. История отражает только сохранённые наблюдения; отсутствие записи не означает плохое состояние." /></div><p v-if="loading" role="status">Загружаем месяц…</p><p v-else-if="monthLoaded">{{ entriesInMonth }} {{ entriesInMonth === 1 ? 'запись' : 'записей' }} в этом месяце</p></div>
           </div>
           <div class="calendar-month-controls">
             <button type="button" class="calendar-arrow" aria-label="Предыдущий месяц" :disabled="loading" @click="changeMonth(-1)"><AppIcon name="chevron-left" :size="18" /></button>
@@ -230,9 +231,5 @@ onMounted(initialize)
       </section>
     </div>
 
-    <div class="history-bottom-note">
-      <span><AppIcon name="sparkle" :size="23" /></span>
-      <p>Не обязательно заполнять каждый день. История отражает только те наблюдения, которыми ты решил поделиться.</p>
-    </div>
   </section>
 </template>

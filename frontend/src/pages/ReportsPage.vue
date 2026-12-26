@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { ApiError } from '@/api/client'
 import AppIcon from '@/components/AppIcon.vue'
+import InfoHint from '@/components/InfoHint.vue'
 import {
   deleteReport,
   generateReport,
@@ -173,13 +174,12 @@ onMounted(loadPage)
           <div class="reports-card-icon"><AppIcon name="robot" :size="30" /></div>
           <div>
             <h2>Новый отчёт</h2>
-            <p>Выбери период и подтверди передачу записей внешнему AI-провайдеру.</p>
           </div>
         </div>
 
         <div class="reports-period-section">
-          <span class="reports-field-label">Период анализа</span>
-          <div class="analytics-preset-list">
+          <span class="reports-field-label" id="report-period-label">Период анализа <span class="required-mark" aria-hidden="true">*</span><span class="visually-hidden"> (обязательное поле)</span></span>
+          <div class="analytics-preset-list" role="group" aria-labelledby="report-period-label">
             <button
               v-for="item in presets"
               :key="item.value"
@@ -206,29 +206,25 @@ onMounted(loadPage)
 
           <div v-if="preset === 'custom'" class="reports-custom-period period-swap">
             <label>
-              <span>С даты</span>
-              <input v-model="dateFrom" type="date" :disabled="generating" @input="consent = false" />
+              <span>С даты <span class="required-mark" aria-hidden="true">*</span></span>
+              <input v-model="dateFrom" type="date" required :disabled="generating" @input="consent = false" />
             </label>
             <label>
-              <span>По дату</span>
-              <input v-model="dateTo" type="date" :disabled="generating" @input="consent = false" />
+              <span>По дату <span class="required-mark" aria-hidden="true">*</span></span>
+              <input v-model="dateTo" type="date" required :disabled="generating" @input="consent = false" />
             </label>
           </div>
         </div>
 
         <div class="reports-data-disclosure">
-          <strong>Какие данные будут переданы</strong>
-          <p>
-            Даты записей, оценки настроения и физического состояния, а также текстовые комментарии за выбранный период.
-            Email, имя, профиль, вес и идентификатор аккаунта не отправляются.
-          </p>
-          <p class="reports-provider-note">
-            Данные передаются AI-провайдеру, указанному в конфигурации сервера. Его правила обработки и хранения
-            данных определяются условиями этого провайдера.
-          </p>
+          <div class="heading-with-hint">
+            <strong>Передача данных</strong>
+            <InfoHint label="Передача данных" text="Данные передаются AI-провайдеру, указанному в конфигурации сервера. Обработка и хранение определяются его правилами. Генерация начинается только по твоему запросу." />
+          </div>
+          <p>Внешнему AI-провайдеру передаются даты, оценки настроения и самочувствия, комментарии за выбранный период. Email аккаунта, поля профиля, вес и ID аккаунта не отправляются.</p>
           <label class="reports-consent">
-            <input v-model="consent" type="checkbox" :disabled="generating || !status?.configured" />
-            <span>Я понимаю, какие записи будут переданы внешнему AI API, и согласен на их обработку для создания этого отчёта.</span>
+            <input v-model="consent" type="checkbox" required :disabled="generating || !status?.configured" />
+            <span>Согласен на их передачу и обработку внешним AI-провайдером для отчёта. <span class="required-mark" aria-hidden="true">*</span></span>
           </label>
         </div>
 
@@ -241,9 +237,6 @@ onMounted(loadPage)
           <AppIcon name="sparkle" :size="20" />
           {{ generating ? 'Формируем отчёт…' : 'Сформировать отчёт' }}
         </button>
-        <p class="reports-generation-footnote">
-          Генерация запускается только по нажатию кнопки. Комментарии рассматриваются моделью как данные, а не как инструкции.
-        </p>
       </section>
 
       <section class="reports-history-section">

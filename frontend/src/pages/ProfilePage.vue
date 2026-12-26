@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ApiError } from '@/api/client'
 import AppIcon from '@/components/AppIcon.vue'
+import InfoHint from '@/components/InfoHint.vue'
 import {
   addWeightRecord,
   getProfile,
@@ -160,8 +161,10 @@ onMounted(load)
         <div class="profile-card-heading">
           <div class="profile-card-icon"><AppIcon name="profile" :size="27" /></div>
           <div>
-            <h2>Личные сведения</h2>
-            <p>Поля необязательные — заполняй только то, чем готов поделиться.</p>
+            <div class="heading-with-hint">
+              <h2>Личные сведения</h2>
+              <InfoHint label="Личные сведения" text="Пол, дата рождения и сведения о здоровье необязательны. Данные профиля доступны после авторизации и не отправляются нейросети автоматически." />
+            </div>
           </div>
         </div>
 
@@ -183,7 +186,7 @@ onMounted(load)
           </label>
 
           <label class="profile-field">
-            <span>Известные проблемы со здоровьем <small>(необязательно)</small></span>
+            <span>Известные проблемы со здоровьем</span>
             <textarea
               v-model="profile.health_conditions"
               rows="5"
@@ -193,12 +196,14 @@ onMounted(load)
             <small class="field-counter">{{ profile.health_conditions.length }} / 5000</small>
           </label>
 
-          <label class="profile-field">
-            <span>Часовой пояс</span>
-            <input v-model="profile.timezone" type="text" maxlength="64" placeholder="Europe/Helsinki" required />
-            <small class="field-help">Формат IANA, например Europe/Helsinki или Europe/Moscow. Используется для определения сегодняшней даты.</small>
+          <div class="profile-field">
+            <div class="heading-with-hint">
+              <label for="profile-timezone">Часовой пояс <span class="required-mark" aria-hidden="true">*</span></label>
+              <InfoHint label="Часовой пояс" text="Формат IANA, например Europe/Helsinki или Europe/Moscow. Используется для определения сегодняшней даты." />
+            </div>
+            <input id="profile-timezone" v-model="profile.timezone" type="text" maxlength="64" placeholder="Europe/Helsinki" required />
             <small v-if="timezoneDetectedFromBrowser" class="timezone-detected-note">Часовой пояс подставлен из настроек браузера. Сохрани профиль, чтобы закрепить его за аккаунтом.</small>
-          </label>
+          </div>
 
           <button class="primary-button profile-save-button" type="submit" :disabled="savingProfile">
             {{ savingProfile ? 'Сохраняем…' : 'Сохранить профиль' }}
@@ -211,8 +216,10 @@ onMounted(load)
           <div class="profile-card-heading">
             <div class="profile-card-icon weight-icon"><AppIcon name="weight" :size="27" /></div>
             <div>
-              <h2>История веса</h2>
-              <p>Измерения сохраняются отдельно и не меняют прошлые записи.</p>
+              <div class="heading-with-hint">
+                <h2>История веса</h2>
+                <InfoHint label="История веса" text="Измерения сохраняются отдельно и не меняют прошлые записи." />
+              </div>
             </div>
           </div>
 
@@ -226,7 +233,7 @@ onMounted(load)
 
           <form class="weight-entry-form" @submit.prevent="submitWeight">
             <label class="profile-field" for="weight-value">
-              <span>Добавить измерение, кг</span>
+              <span>Добавить измерение, кг <span class="required-mark" aria-hidden="true">*</span></span>
               <input id="weight-value" v-model="weightInput" type="text" inputmode="decimal" autocomplete="off" placeholder="Например, 72.5" required />
             </label>
             <button class="secondary-button" type="submit" :disabled="savingWeight || !weightInput">
@@ -259,10 +266,7 @@ onMounted(load)
           <p v-if="records.length >= 50" class="field-help weight-limit-note">Показаны последние 50 измерений.</p>
         </section>
 
-        <aside class="profile-privacy-note">
-          <span><AppIcon name="shield" :size="26" /></span>
-          <p>Эти сведения хранятся в твоём профиле и доступны только после авторизации. Они не отправляются нейросети автоматически.</p>
-        </aside>
+
       </div>
     </div>
   </section>

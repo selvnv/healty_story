@@ -10,6 +10,7 @@ import {
 } from '@/api/analytics'
 import RatingTimeline from '@/components/analytics/RatingTimeline.vue'
 import AppIcon from '@/components/AppIcon.vue'
+import InfoHint from '@/components/InfoHint.vue'
 
 const summary = ref<AnalyticsSummary | null>(null)
 const activePreset = ref<AnalyticsPreset>('30d')
@@ -115,12 +116,12 @@ onMounted(() => loadPreset('30d'))
       </div>
       <form class="analytics-custom-period" @submit.prevent="applyCustomPeriod">
         <label>
-          <span>С даты</span>
-          <input v-model="dateFrom" type="date" :disabled="loading" />
+          <span>С даты <span class="required-mark" aria-hidden="true">*</span></span>
+          <input v-model="dateFrom" type="date" required :disabled="loading" />
         </label>
         <label>
-          <span>По дату</span>
-          <input v-model="dateTo" type="date" :disabled="loading" />
+          <span>По дату <span class="required-mark" aria-hidden="true">*</span></span>
+          <input v-model="dateTo" type="date" required :disabled="loading" />
         </label>
         <button class="secondary-button" type="submit" :disabled="loading">Применить</button>
       </form>
@@ -147,14 +148,14 @@ onMounted(() => loadPreset('30d'))
         <article class="analytics-kpi-card mood-kpi">
           <span class="analytics-kpi-icon"><AppIcon name="mood-3" :size="27" /></span>
           <div>
-            <span class="analytics-kpi-label">Средняя оценка настроения</span>
+            <div class="heading-with-hint analytics-kpi-label"><span>Средняя оценка настроения</span><InfoHint label="Средняя оценка настроения" text="Среднее по сохранённым отметкам по шкале от 1 до 4, не медицинская оценка. Пропущенные дни не учитываются." /></div>
             <strong>{{ averageLabel(summary.mood_average) }}<small v-if="summary.mood_average !== null"> / 4</small></strong>
           </div>
         </article>
         <article class="analytics-kpi-card physical-kpi">
           <span class="analytics-kpi-icon"><AppIcon name="physical-3" :size="27" /></span>
           <div>
-            <span class="analytics-kpi-label">Средняя оценка состояния</span>
+            <div class="heading-with-hint analytics-kpi-label"><span>Средняя оценка состояния</span><InfoHint label="Средняя оценка состояния" text="Среднее по сохранённым отметкам по шкале от 1 до 4, не медицинская оценка. Пропущенные дни не учитываются." /></div>
             <strong>{{ averageLabel(summary.physical_state_average) }}<small v-if="summary.physical_state_average !== null"> / 4</small></strong>
           </div>
         </article>
@@ -181,11 +182,10 @@ onMounted(() => loadPreset('30d'))
 
       <section class="analytics-card analytics-distribution-card">
         <div class="analytics-card-heading">
-          <div>
+          <div class="heading-with-hint">
             <h2>Распределение оценок</h2>
-            <p>Сколько раз выбирался каждый уровень по каждому показателю.</p>
+            <InfoHint label="Распределение оценок" text="Сколько раз выбирался каждый уровень по каждому показателю." />
           </div>
-          <span class="analytics-card-mark"><AppIcon name="reports" :size="25" /></span>
         </div>
         <div class="analytics-distribution-grid">
           <div class="analytics-distribution-group">
@@ -210,9 +210,10 @@ onMounted(() => loadPreset('30d'))
       </section>
 
       <section class="analytics-export-card">
-        <div>
+        <div class="heading-with-hint analytics-export-heading">
+          <AppIcon name="download" :size="24" />
           <h2>Выгрузить записи</h2>
-          <p>Экспортируется только дневник за выбранный период. Профиль и данные аккаунта в файл не попадают.</p>
+          <InfoHint label="Выгрузка записей" text="Экспортируется только дневник за выбранный период. Профиль и данные аккаунта в файл не попадают." />
         </div>
         <div class="analytics-export-actions">
           <button class="secondary-button" type="button" :disabled="loading || !!exporting" @click="exportData('csv')">

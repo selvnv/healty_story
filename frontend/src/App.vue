@@ -111,9 +111,8 @@ watch([() => currentUser.value?.id, () => route.name], ([userId], previous, onCl
           </span>
         </div>
         <div class="topbar-account">
-          <RouterLink class="topbar-user" to="/profile" :title="currentUser.email" :aria-label="`Профиль: ${currentUser.email}`">
+          <RouterLink class="topbar-user" to="/profile" title="Профиль" aria-label="Открыть профиль">
             <span class="user-avatar"><img class="profile-avatar-img" src="/icons/avatar-default.png" alt="" width="40" height="40" /></span>
-            <span class="topbar-user-email">{{ currentUser.email }}</span>
           </RouterLink>
           <button class="topbar-logout" type="button" :disabled="signingOut" @click="logout">
             <AppIcon name="logout" :size="20" />

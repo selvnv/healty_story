@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { AnalyticsPoint } from '@/api/analytics'
-import AppIcon from '@/components/AppIcon.vue'
+import InfoHint from '@/components/InfoHint.vue'
 
 const props = defineProps<{
   title: string
@@ -78,11 +78,10 @@ function pointColor(rating: number): string {
 <template>
   <section class="analytics-card analytics-timeline-card">
     <div class="analytics-card-heading">
-      <div>
+      <div class="heading-with-hint">
         <h2>{{ title }}</h2>
-        <p>{{ description }}</p>
+        <InfoHint :label="title" :text="description + '. Показаны только сохранённые записи — пропущенные дни не заполняются.'" />
       </div>
-      <span class="analytics-card-mark"><AppIcon name="analytics" :size="22" /></span>
     </div>
 
     <div v-if="!points.length" class="analytics-chart-empty">
@@ -124,7 +123,6 @@ function pointColor(rating: number): string {
           </text>
         </g>
       </svg>
-      <div class="analytics-chart-note">Показаны только сохранённые записи — пропущенные дни не заполняются.</div>
     </div>
   </section>
 </template>

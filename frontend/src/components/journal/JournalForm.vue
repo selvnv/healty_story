@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { ApiError } from '@/api/client'
 import PixelMoodIcon from '@/components/PixelMoodIcon.vue'
 import AppIcon from '@/components/AppIcon.vue'
+import InfoHint from '@/components/InfoHint.vue'
 import {
   getJournalEntry,
   getTodayEntry,
@@ -116,7 +117,10 @@ onMounted(() => { void loadEntry() })
         <AppIcon name="clipboard" :size="30" />
         <div>
           <p v-if="!isTodayMode || props.eyebrow" class="eyebrow">{{ eyebrowText }}</p>
-          <h2 id="entry-title">{{ heading }}</h2>
+          <div class="heading-with-hint">
+            <h2 id="entry-title">{{ heading }}</h2>
+            <InfoHint label="Запись в дневнике" :text="hasEntry ? 'Запись за эту дату уже существует — сохранение заменит предыдущие значения.' : 'Запись можно будет отредактировать позже. Пропущенные дни не отмечаются.'" />
+          </div>
           <p v-if="selectedDate && !isTodayMode" class="journal-entry-date">{{ formattedDate }}</p>
         </div>
       </div>
@@ -126,8 +130,8 @@ onMounted(() => { void loadEntry() })
     <div v-if="loading" class="journal-loading">Загружаем запись…</div>
     <form v-else @submit.prevent="submitEntry">
       <div class="rating-section">
-        <h3><AppIcon name="heart" :size="26" />Настроение</h3>
-        <div class="rating-grid">
+        <h3 id="mood-label"><AppIcon name="heart" :size="26" /><span>Настроение<span class="required-mark rating-required-mark" aria-hidden="true">*</span><span class="visually-hidden"> (обязательное поле)</span></span></h3>
+        <div class="rating-grid" role="group" aria-labelledby="mood-label">
           <button
             v-for="item in moods"
             :key="item.value"
@@ -144,8 +148,8 @@ onMounted(() => { void loadEntry() })
       </div>
 
       <div class="rating-section">
-        <h3><AppIcon name="dumbbell" :size="26" />Физическое состояние</h3>
-        <div class="rating-grid">
+        <h3 id="physical-label"><AppIcon name="dumbbell" :size="26" /><span>Физическое состояние<span class="required-mark rating-required-mark" aria-hidden="true">*</span><span class="visually-hidden"> (обязательное поле)</span></span></h3>
+        <div class="rating-grid" role="group" aria-labelledby="physical-label">
           <button
             v-for="item in conditions"
             :key="item.value"
@@ -162,7 +166,7 @@ onMounted(() => { void loadEntry() })
       </div>
 
       <div class="comment-section">
-        <label for="daily-comment"><AppIcon name="comment" :size="22" /><span class="comment-label-text">Комментарий <small>(необязательно)</small></span></label>
+        <label for="daily-comment"><AppIcon name="comment" :size="22" /><span class="comment-label-text">Комментарий</span></label>
         <textarea
           id="daily-comment"
           v-model="comment"
@@ -180,7 +184,6 @@ onMounted(() => { void loadEntry() })
         <AppIcon name="save" :size="24" />
         {{ saving ? 'Сохраняем…' : (hasEntry ? 'Сохранить изменения' : 'Сохранить запись') }}
       </button>
-      <p class="form-footnote">{{ hasEntry ? 'Запись за эту дату уже существует — изменения заменят предыдущие значения.' : 'Запись можно будет отредактировать позже. Пропущенные дни никак не отмечаются.' }}</p>
     </form>
   </section>
 </template>

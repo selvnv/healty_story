@@ -46,11 +46,11 @@ async function submit(): Promise<void> {
 
       <form class="auth-form" @submit.prevent="submit">
         <label class="auth-field">
-          <span>Email</span>
+          <span>Email <span class="required-mark" aria-hidden="true">*</span></span>
           <input v-model.trim="email" type="email" autocomplete="email" autocapitalize="none" placeholder="you@example.com" required maxlength="254" />
         </label>
         <label class="auth-field">
-          <span>Пароль</span>
+          <span>Пароль <span class="required-mark" aria-hidden="true">*</span></span>
           <input v-model="password" type="password" autocomplete="current-password" placeholder="Твой пароль" required minlength="12" maxlength="128" />
         </label>
         <p v-if="error" class="auth-error" role="alert">{{ error }}</p>

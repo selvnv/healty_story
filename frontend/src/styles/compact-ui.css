@@ -1,0 +1,152 @@
+/* Compact Bio-Tech UI: hints sit beside their respective headings. */
+.heading-with-hint {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  min-width: 0;
+}
+.heading-with-hint h2,
+.heading-with-hint h3 { margin: 0; }
+.heading-with-hint > .info-hint-trigger { margin-left: 0; }
+.required-mark { color: #a23c35 !important; white-space: nowrap; }
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0,0,0,0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Avatar and sign-out only; the link contains no account identifier. */
+.topbar-account { justify-self: end; gap: 7px; padding: 5px 6px; }
+.topbar-user { flex: 0 0 auto; }
+.topbar-user:hover .user-avatar { background: #d7edce; }
+
+/* The status shares the heading row. Empty/error/loading states don't
+   reserve vertical space for a report period that does not exist. */
+.dashboard-side-column { align-items: start; }
+.dashboard-ai-card {
+  min-height: 0;
+  padding: 11px 14px;
+}
+.dashboard-ai-card .compact-heading {
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  flex-wrap: wrap;
+}
+.dashboard-ai-card .compact-heading > div:nth-child(2) { flex: 1 1 auto; }
+.dashboard-ai-card h2 { font-size: 20px; margin: 0; }
+.dashboard-ai-card .dashboard-heading-icon { width: 30px; height: 30px; }
+.dashboard-ai-card .dashboard-heading-icon .app-icon { width: 28px!important; height: 28px!important; }
+.dashboard-ai-card .report-status {
+  min-width: 0;
+  padding: 3px 6px;
+  font-size: 16px;
+  line-height: 1.25;
+}
+.dashboard-ai-card .dashboard-report-summary {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px solid #d5dfce;
+}
+.dashboard-ai-card .dashboard-report-summary strong {
+  flex: 0 1 auto;
+  font-size: 16px;
+  line-height: 1.35;
+}
+.dashboard-stats-card:has(.dashboard-mini-stats) .dashboard-mini-stats { margin-bottom: 0; }
+
+/* Export: one action row when space permits, no paragraph or unused area. */
+.analytics-export-card {
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 10px 14px;
+  min-height: 0;
+}
+.analytics-export-heading { flex: 0 1 auto; gap: 5px; }
+.analytics-export-heading h2 { margin: 0; }
+.analytics-export-actions { flex: 0 0 auto; max-width: 100%; }
+.analytics-export-actions .secondary-button {
+  min-height: 36px;
+  padding: 5px 10px;
+  font-size: 16px;
+}
+.analytics-export-card > .journal-alert { width: 100%; margin: 2px 0 0; }
+.analytics-timeline-card .analytics-card-heading { margin-bottom: 8px; align-items: center; }
+.analytics-kpi-card { position: relative; }
+.analytics-kpi-card .analytics-kpi-label { display: block; padding-right: 24px; }
+.analytics-kpi-card .analytics-kpi-label .info-hint-trigger {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+}
+
+/* Keep explicit data disclosure and consent, but omit repeated prose. */
+.reports-generator-card { padding: 13px 16px; }
+.reports-card-heading { align-items: center; padding-bottom: 8px; }
+.reports-card-heading h2 { margin: 0; }
+.reports-period-section { gap: 6px; padding: 10px 0; }
+.reports-data-disclosure { gap: 5px; padding: 9px 11px; }
+.reports-data-disclosure .heading-with-hint > strong { color: #294d34; font-size: 20px; }
+.reports-data-disclosure > p,
+.reports-consent { font-size: 16px; line-height: 1.45; }
+.reports-consent { margin-top: 2px; padding-top: 7px; }
+.reports-consent input { margin-top: 2px; width: 18px; height: 18px; }
+.reports-generate-button { margin-top: 11px; }
+
+/* Desktop: align the journal field label with its now compact controls.
+   On mobile, keep hints and all four rating buttons within the card. */
+.profile-field .heading-with-hint { gap: 2px 5px; }
+.profile-grid .profile-side-column { align-content: start; }
+.journal-form-card form > .primary-button { margin-bottom: 2px; }
+@media (max-width: 680px) {
+  .analytics-kpi-card .analytics-kpi-label { padding-right: 0; }
+  .analytics-export-card { padding: 10px 12px; }
+  .analytics-export-actions { width: auto; flex-wrap: wrap; }
+  .dashboard-ai-card { padding: 10px 12px; }
+  .reports-generator-card { padding: 12px; }
+}
+@media (max-width: 420px) {
+  .analytics-export-actions { flex: 1 0 100%; width: 100%; }
+  .analytics-export-actions .secondary-button { flex: 1; }
+  .dashboard-ai-card .report-status { font-size: 14px; padding: 3px 5px; }
+  .analytics-kpi-card .analytics-kpi-label { margin-top: 3px; }
+  .analytics-kpi-card .analytics-kpi-label .info-hint-trigger { top: 1px; right: 1px; }
+  .analytics-kpi-card:has(.info-hint-trigger) .analytics-kpi-icon { align-self: flex-start; }
+}
+
+.rating-required-mark { font-size: 15px; vertical-align: super; }
+@media (max-width: 680px) {
+  /* Do not compress date fields into tiny columns beside the Apply button. */
+  .analytics-custom-period,
+  .reports-custom-period {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 7px;
+  }
+  .analytics-custom-period label,
+  .reports-custom-period label { min-width: 0; }
+  .analytics-custom-period label > span,
+  .reports-custom-period label > span { white-space: nowrap; }
+  .analytics-custom-period input,
+  .reports-custom-period input { width: 100%; min-width: 0; padding: 5px 6px; font-size: 16px; }
+  .analytics-custom-period .secondary-button { grid-column: 1 / -1; width: 100%; }
+}
+@media (max-width: 375px) {
+  .analytics-custom-period input,
+  .reports-custom-period input { font-size: 14px; }
+}
