@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ApiError } from '@/api/client'
+import AppIcon from '@/components/AppIcon.vue'
 import {
   addWeightRecord,
   getProfile,
@@ -149,15 +150,6 @@ onMounted(load)
 
 <template>
   <section class="profile-page">
-    <header class="profile-page-header">
-      <div>
-        <p class="eyebrow">ТВОИ ДАННЫЕ И НАСТРОЙКИ</p>
-        <h1>Профиль</h1>
-        <p class="profile-page-description">Информация, которая помогает лучше понимать историю наблюдений.</p>
-      </div>
-      <div class="profile-header-orbit" aria-hidden="true"><span>✦</span></div>
-    </header>
-
     <p v-if="error" class="profile-alert profile-alert-error" role="alert">{{ error }}</p>
     <p v-if="success" class="profile-alert profile-alert-success" role="status">{{ success }}</p>
 
@@ -166,7 +158,7 @@ onMounted(load)
     <div v-else class="profile-grid">
       <section class="profile-card profile-details-card">
         <div class="profile-card-heading">
-          <div class="profile-card-icon">◉</div>
+          <div class="profile-card-icon"><AppIcon name="profile" :size="27" /></div>
           <div>
             <h2>Личные сведения</h2>
             <p>Поля необязательные — заполняй только то, чем готов поделиться.</p>
@@ -217,7 +209,7 @@ onMounted(load)
       <div class="profile-side-column">
         <section class="profile-card weight-card">
           <div class="profile-card-heading">
-            <div class="profile-card-icon weight-icon">↗</div>
+            <div class="profile-card-icon weight-icon"><AppIcon name="weight" :size="27" /></div>
             <div>
               <h2>История веса</h2>
               <p>Измерения сохраняются отдельно и не меняют прошлые записи.</p>
@@ -249,7 +241,7 @@ onMounted(load)
           </div>
           <div v-if="records.length" class="weight-history-list">
             <div v-for="record in records" :key="record.id" class="weight-history-item">
-              <div class="weight-history-mark">◆</div>
+              <div class="weight-history-mark"><AppIcon name="weight" :size="20" /></div>
               <div class="weight-history-info">
                 <strong>{{ formatWeight(record.weight_kg) }} кг</strong>
                 <span>{{ formatDateTime(record.measured_at) }}</span>
@@ -260,7 +252,7 @@ onMounted(load)
                 :aria-label="`Удалить измерение от ${formatDateTime(record.measured_at)}`"
                 :disabled="deletingId === record.id"
                 @click="deleteWeight(record.id)"
-              >×</button>
+              ><AppIcon name="trash" :size="18" /></button>
             </div>
           </div>
           <div v-else class="weight-history-empty">Добавь первое измерение, чтобы начать историю.</div>
@@ -268,7 +260,7 @@ onMounted(load)
         </section>
 
         <aside class="profile-privacy-note">
-          <span>✧</span>
+          <span><AppIcon name="shield" :size="26" /></span>
           <p>Эти сведения хранятся в твоём профиле и доступны только после авторизации. Они не отправляются нейросети автоматически.</p>
         </aside>
       </div>

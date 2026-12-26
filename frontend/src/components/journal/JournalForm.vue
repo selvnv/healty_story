@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { ApiError } from '@/api/client'
+import PixelMoodIcon from '@/components/PixelMoodIcon.vue'
+import AppIcon from '@/components/AppIcon.vue'
 import {
   getJournalEntry,
   getTodayEntry,
@@ -20,17 +22,17 @@ const emit = defineEmits<{
 }>()
 
 const moods = [
-  { value: 1, emoji: '☹', label: 'Очень плохо' },
-  { value: 2, emoji: '◔', label: 'Скорее плохо' },
-  { value: 3, emoji: '☺', label: 'Хорошо' },
-  { value: 4, emoji: '✦', label: 'Отлично' },
+  { value: 1, sprite: 'mood-1', label: 'Плохо' },
+  { value: 2, sprite: 'mood-2', label: 'Так себе' },
+  { value: 3, sprite: 'mood-3', label: 'Хорошо' },
+  { value: 4, sprite: 'mood-4', label: 'Отлично' },
 ]
 
 const conditions = [
-  { value: 1, emoji: '▧', label: 'Очень плохо' },
-  { value: 2, emoji: '▥', label: 'Скорее плохо' },
-  { value: 3, emoji: '↗', label: 'Хорошо' },
-  { value: 4, emoji: '⚡', label: 'Отлично' },
+  { value: 1, sprite: 'physical-1', label: 'Плохо' },
+  { value: 2, sprite: 'physical-2', label: 'Слабо' },
+  { value: 3, sprite: 'physical-3', label: 'Хорошо' },
+  { value: 4, sprite: 'physical-4', label: 'Отлично' },
 ]
 
 const selectedDate = ref('')
@@ -110,54 +112,57 @@ onMounted(() => { void loadEntry() })
 <template>
   <section class="entry-card journal-form-card" aria-labelledby="entry-title">
     <div class="section-heading">
-      <div>
-        <p class="eyebrow">{{ eyebrowText }}</p>
-        <h2 id="entry-title">{{ heading }}</h2>
-        <p v-if="selectedDate" class="journal-entry-date">{{ formattedDate }}</p>
+      <div class="journal-heading-copy">
+        <AppIcon name="clipboard" :size="30" />
+        <div>
+          <p v-if="!isTodayMode || props.eyebrow" class="eyebrow">{{ eyebrowText }}</p>
+          <h2 id="entry-title">{{ heading }}</h2>
+          <p v-if="selectedDate && !isTodayMode" class="journal-entry-date">{{ formattedDate }}</p>
+        </div>
       </div>
-      <span class="today-pill">{{ isTodayMode ? 'Сегодня' : (hasEntry ? 'Сохранено' : 'Новая запись') }}</span>
+      <span v-if="!loading && !error" class="today-pill">{{ hasEntry ? 'Сохранено' : 'Новая запись' }}</span>
     </div>
 
     <div v-if="loading" class="journal-loading">Загружаем запись…</div>
     <form v-else @submit.prevent="submitEntry">
       <div class="rating-section">
-        <h3>Настроение</h3>
+        <h3><AppIcon name="heart" :size="26" />Настроение</h3>
         <div class="rating-grid">
           <button
             v-for="item in moods"
             :key="item.value"
             type="button"
             class="rating-option"
-            :class="{ selected: mood === item.value }"
+            :class="[`rating-level-${item.value}`, { selected: mood === item.value }]"
             :aria-pressed="mood === item.value"
             @click="mood = item.value"
           >
-            <span class="rating-symbol">{{ item.emoji }}</span>
+            <PixelMoodIcon :name="item.sprite" :size="48" />
             <span class="rating-label">{{ item.label }}</span>
           </button>
         </div>
       </div>
 
       <div class="rating-section">
-        <h3>Физическое состояние</h3>
+        <h3><AppIcon name="dumbbell" :size="26" />Физическое состояние</h3>
         <div class="rating-grid">
           <button
             v-for="item in conditions"
             :key="item.value"
             type="button"
             class="rating-option"
-            :class="{ selected: physicalState === item.value }"
+            :class="[`rating-level-${item.value}`, { selected: physicalState === item.value }]"
             :aria-pressed="physicalState === item.value"
             @click="physicalState = item.value"
           >
-            <span class="rating-symbol">{{ item.emoji }}</span>
+            <PixelMoodIcon :name="item.sprite" :size="48" />
             <span class="rating-label">{{ item.label }}</span>
           </button>
         </div>
       </div>
 
       <div class="comment-section">
-        <label for="daily-comment">Комментарий <span>(необязательно)</span></label>
+        <label for="daily-comment"><AppIcon name="comment" :size="22" /><span class="comment-label-text">Комментарий <small>(необязательно)</small></span></label>
         <textarea
           id="daily-comment"
           v-model="comment"
@@ -172,7 +177,7 @@ onMounted(() => { void loadEntry() })
       <p v-if="success" class="journal-alert journal-alert-success" role="status">{{ success }}</p>
 
       <button class="primary-button" type="submit" :disabled="saving || mood === null || physicalState === null">
-        <span aria-hidden="true">✓</span>
+        <AppIcon name="save" :size="24" />
         {{ saving ? 'Сохраняем…' : (hasEntry ? 'Сохранить изменения' : 'Сохранить запись') }}
       </button>
       <p class="form-footnote">{{ hasEntry ? 'Запись за эту дату уже существует — изменения заменят предыдущие значения.' : 'Запись можно будет отредактировать позже. Пропущенные дни никак не отмечаются.' }}</p>

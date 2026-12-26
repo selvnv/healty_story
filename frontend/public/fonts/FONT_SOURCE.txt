@@ -1,0 +1,5 @@
+Manrope Regular (400), Bold (700), original typeface.
+Source: https://github.com/sharanda/manrope
+Bundled as WOFF2, converted from the original TTF files; no outline changes.
+SIL Open Font License 1.1: OFL-Manrope.txt.
+Both weights verified against all 66 characters of the Russian alphabet.

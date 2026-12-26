@@ -63,7 +63,7 @@ async function submit(): Promise<void> {
     </div>
 
     <div class="auth-card">
-      <div class="auth-brand-mark">♥</div>
+      <img class="auth-brand-mark" src="/icons/brand-leaf.png" alt="" />
       <p class="eyebrow">НОВЫЙ АККАУНТ</p>
       <h2>Создать аккаунт</h2>
       <p class="auth-description">Начни с коротких ежедневных записей.</p>

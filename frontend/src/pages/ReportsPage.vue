@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { ApiError } from '@/api/client'
+import AppIcon from '@/components/AppIcon.vue'
 import {
   deleteReport,
   generateReport,
@@ -34,7 +35,7 @@ const presets: { value: Exclude<ReportPreset, 'custom'>; label: string }[] = [
   { value: 'all', label: 'Всё время' },
 ]
 
-const canGenerate = computed(() => Boolean(status.value?.configured && consent.value && !generating.value))
+const canGenerate = computed(() => Boolean(status.value?.configured && consent.value && !generating.value && !selecting.value && !deleting.value))
 
 function formatDate(value: string): string {
   const [year, month, day] = value.slice(0, 10).split('-').map(Number)
@@ -68,6 +69,7 @@ async function loadPage(): Promise<void> {
 }
 
 async function selectReport(reportId: string): Promise<void> {
+  if (selecting.value || deleting.value || selectedReport.value?.id === reportId) return
   selecting.value = true
   error.value = ''
   try {
@@ -87,6 +89,7 @@ function selectPreset(value: ReportPreset): void {
 }
 
 async function generate(): Promise<void> {
+  if (generating.value || selecting.value || deleting.value) return
   error.value = ''
   success.value = ''
   if (!status.value?.configured) {
@@ -149,24 +152,13 @@ onMounted(loadPage)
 
 <template>
   <section class="reports-page">
-    <header class="reports-page-header">
-      <div>
-        <p class="eyebrow">СПОКОЙНЫЙ АНАЛИЗ ЗАПИСЕЙ</p>
-        <h1>AI-отчёты</h1>
-        <p class="reports-page-description">
-          Сформируй обзор наблюдений за выбранный период. Это отчёт по дневнику, а не чат и не медицинское заключение.
-        </p>
-      </div>
-      <div class="reports-header-orbit" aria-hidden="true">✧</div>
-    </header>
-
     <div v-if="error" class="journal-alert journal-alert-error" role="alert">{{ error }}</div>
     <div v-if="success" class="journal-alert journal-alert-success" role="status">{{ success }}</div>
 
     <div v-if="loading" class="reports-state">Загружаем настройки и историю отчётов…</div>
     <template v-else>
       <section v-if="!status?.configured" class="reports-config-note">
-        <div class="reports-note-icon">⌁</div>
+        <div class="reports-note-icon"><AppIcon name="brain" :size="30" /></div>
         <div>
           <h2>AI API пока не настроен</h2>
           <p>
@@ -178,7 +170,7 @@ onMounted(loadPage)
 
       <section class="reports-generator-card">
         <div class="reports-card-heading">
-          <div class="reports-card-icon">✧</div>
+          <div class="reports-card-icon"><AppIcon name="robot" :size="30" /></div>
           <div>
             <h2>Новый отчёт</h2>
             <p>Выбери период и подтверди передачу записей внешнему AI-провайдеру.</p>
@@ -194,6 +186,7 @@ onMounted(loadPage)
               type="button"
               class="analytics-preset-button"
               :class="{ selected: preset === item.value }"
+              :aria-pressed="preset === item.value"
               :disabled="generating"
               @click="selectPreset(item.value)"
             >
@@ -203,6 +196,7 @@ onMounted(loadPage)
               type="button"
               class="analytics-preset-button"
               :class="{ selected: preset === 'custom' }"
+              :aria-pressed="preset === 'custom'"
               :disabled="generating"
               @click="selectPreset('custom')"
             >
@@ -210,7 +204,7 @@ onMounted(loadPage)
             </button>
           </div>
 
-          <div v-if="preset === 'custom'" class="reports-custom-period">
+          <div v-if="preset === 'custom'" class="reports-custom-period period-swap">
             <label>
               <span>С даты</span>
               <input v-model="dateFrom" type="date" :disabled="generating" @input="consent = false" />
@@ -244,7 +238,7 @@ onMounted(loadPage)
           :disabled="!canGenerate"
           @click="generate"
         >
-          <span aria-hidden="true">{{ generating ? '◌' : '✧' }}</span>
+          <AppIcon name="sparkle" :size="20" />
           {{ generating ? 'Формируем отчёт…' : 'Сформировать отчёт' }}
         </button>
         <p class="reports-generation-footnote">
@@ -262,7 +256,7 @@ onMounted(loadPage)
         </div>
 
         <div v-if="reports.length === 0" class="reports-empty-state">
-          <div class="reports-empty-icon">▤</div>
+          <div class="reports-empty-icon"><AppIcon name="reports" :size="30" /></div>
           <h3>Пока нет отчётов</h3>
           <p>После первой генерации результат появится здесь и останется доступным для просмотра.</p>
         </div>
@@ -275,9 +269,11 @@ onMounted(loadPage)
               type="button"
               class="reports-list-item"
               :class="{ selected: selectedReport?.id === item.id }"
+              :aria-pressed="selectedReport?.id === item.id"
+              :disabled="selecting || deleting || generating"
               @click="selectReport(item.id)"
             >
-              <span class="reports-list-mark">✧</span>
+              <span class="reports-list-mark"><AppIcon name="sparkle" :size="23" /></span>
               <span class="reports-list-copy">
                 <strong>{{ formatDate(item.period_start) }} — {{ formatDate(item.period_end) }}</strong>
                 <small>{{ formatDateTime(item.created_at) }} · {{ item.entries_count }} записей</small>
@@ -286,7 +282,8 @@ onMounted(loadPage)
             </button>
           </div>
 
-          <article v-if="selectedReport" class="reports-viewer">
+          <article v-if="selectedReport" :key="selectedReport.id" class="reports-viewer period-swap" :class="{ 'is-refreshing': selecting }" :aria-busy="selecting">
+            <p v-if="selecting" class="period-update-status" role="status">Загружаем отчёт…</p>
             <header class="reports-viewer-header">
               <div>
                 <p class="eyebrow">ОТЧЁТ ЗА {{ formatDate(selectedReport.period_start) }} — {{ formatDate(selectedReport.period_end) }}</p>
@@ -295,7 +292,7 @@ onMounted(loadPage)
                   Создан {{ formatDateTime(selectedReport.created_at) }} · {{ selectedReport.entries_count }} записей · {{ selectedReport.model }}
                 </p>
               </div>
-              <button class="reports-delete-button" type="button" title="Удалить отчёт" :disabled="deleting" @click="removeSelectedReport">×</button>
+              <button class="reports-delete-button" type="button" title="Удалить отчёт" :disabled="deleting || selecting || generating" @click="removeSelectedReport"><AppIcon name="trash" :size="18" /></button>
             </header>
 
             <section class="reports-content-section">

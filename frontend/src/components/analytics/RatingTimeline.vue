@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { AnalyticsPoint } from '@/api/analytics'
+import AppIcon from '@/components/AppIcon.vue'
 
 const props = defineProps<{
   title: string
@@ -38,6 +39,8 @@ const chartPoints = computed(() => props.points.map((point) => {
   const y = plotBottom - ((value - 1) / 3) * plotHeight
   return { ...point, x, y, value }
 }))
+
+const linePoints = computed(() => chartPoints.value.map((point) => `${point.x},${point.y}`).join(' '))
 
 const yLevels = [1, 2, 3, 4].map((rating) => ({
   rating,
@@ -79,7 +82,7 @@ function pointColor(rating: number): string {
         <h2>{{ title }}</h2>
         <p>{{ description }}</p>
       </div>
-      <span class="analytics-card-mark" aria-hidden="true">▥</span>
+      <span class="analytics-card-mark"><AppIcon name="analytics" :size="22" /></span>
     </div>
 
     <div v-if="!points.length" class="analytics-chart-empty">
@@ -97,13 +100,18 @@ function pointColor(rating: number): string {
           <line x1="42" :y1="level.y" x2="620" :y2="level.y" class="analytics-grid-line" />
           <text x="24" :y="level.y + 3" class="analytics-axis-label">{{ level.rating }}</text>
         </g>
+        <polyline
+          v-if="chartPoints.length > 1"
+          :points="linePoints"
+          fill="none"
+          :class="['analytics-series-line', field === 'mood' ? 'mood-series' : 'physical-series']"
+        />
         <g v-for="point in chartPoints" :key="point.entry_date">
           <rect
-            :x="point.x - 4.5"
-            :y="point.y - 4.5"
-            width="9"
-            height="9"
-            rx="2"
+            :x="point.x - 4"
+            :y="point.y - 4"
+            width="8"
+            height="8"
             :fill="pointColor(point.value)"
             class="analytics-point-square"
           >

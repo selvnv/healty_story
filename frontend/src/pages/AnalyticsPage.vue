@@ -9,6 +9,7 @@ import {
   type ExportFormat,
 } from '@/api/analytics'
 import RatingTimeline from '@/components/analytics/RatingTimeline.vue'
+import AppIcon from '@/components/AppIcon.vue'
 
 const summary = ref<AnalyticsSummary | null>(null)
 const activePreset = ref<AnalyticsPreset>('30d')
@@ -63,13 +64,13 @@ async function loadSummary(filters: { preset: AnalyticsPreset; from?: string; to
   loading.value = true
   error.value = ''
   exportError.value = ''
-  summary.value = null
   try {
     const result = await getAnalyticsSummary(filters)
     summary.value = result
     dateFrom.value = result.period_start
     dateTo.value = result.period_end
   } catch (cause) {
+    summary.value = null
     error.value = cause instanceof ApiError ? cause.message : 'Не удалось загрузить аналитику.'
   } finally {
     loading.value = false
@@ -77,7 +78,7 @@ async function loadSummary(filters: { preset: AnalyticsPreset; from?: string; to
 }
 
 async function exportData(format: ExportFormat): Promise<void> {
-  if (!summary.value) return
+  if (!summary.value || loading.value || exporting.value) return
   exporting.value = format
   exportError.value = ''
   try {
@@ -97,17 +98,6 @@ onMounted(() => loadPreset('30d'))
 
 <template>
   <section class="analytics-page">
-    <header class="analytics-page-header">
-      <div>
-        <p class="eyebrow">СПОКОЙНЫЙ ВЗГЛЯД НА ДИНАМИКУ</p>
-        <h1>Аналитика</h1>
-        <p class="analytics-page-description">
-          Сводка по сохранённым ежедневным отметкам. Здесь нет оценок пропущенных дней — только то, что ты записал.
-        </p>
-      </div>
-      <div class="analytics-header-orbit" aria-hidden="true">▥</div>
-    </header>
-
     <section class="analytics-toolbar" aria-label="Период аналитики">
       <div class="analytics-preset-list">
         <button
@@ -116,6 +106,7 @@ onMounted(() => loadPreset('30d'))
           type="button"
           class="analytics-preset-button"
           :class="{ selected: activePreset === preset.value }"
+          :aria-pressed="activePreset === preset.value"
           :disabled="loading"
           @click="loadPreset(preset.value)"
         >
@@ -137,30 +128,31 @@ onMounted(() => loadPreset('30d'))
 
     <p v-if="error" class="journal-alert journal-alert-error" role="alert">{{ error }}</p>
 
-    <div v-if="loading" class="analytics-state">Собираем статистику…</div>
-    <template v-else-if="summary">
+    <div v-if="loading && !summary" class="analytics-state" role="status">Собираем статистику…</div>
+    <div v-else-if="summary" class="analytics-results" :class="{ 'is-refreshing': loading }" :aria-busy="loading">
       <div class="analytics-period-caption">
         <span>Период: <strong>{{ formatDate(summary.period_start) }} — {{ formatDate(summary.period_end) }}</strong></span>
-        <span>Часовой пояс: {{ summary.timezone }}</span>
+        <span v-if="loading" class="period-update-status" role="status">Обновляем период…</span>
+        <span v-else>Часовой пояс: {{ summary.timezone }}</span>
       </div>
 
       <section class="analytics-kpi-grid" aria-label="Ключевые показатели">
         <article class="analytics-kpi-card">
-          <span class="analytics-kpi-icon">▦</span>
+          <span class="analytics-kpi-icon"><AppIcon name="calendar" :size="27" /></span>
           <div>
             <span class="analytics-kpi-label">Записей за период</span>
             <strong>{{ summary.entries_count }}</strong>
           </div>
         </article>
         <article class="analytics-kpi-card mood-kpi">
-          <span class="analytics-kpi-icon">☺</span>
+          <span class="analytics-kpi-icon"><AppIcon name="mood-3" :size="27" /></span>
           <div>
             <span class="analytics-kpi-label">Средняя оценка настроения</span>
             <strong>{{ averageLabel(summary.mood_average) }}<small v-if="summary.mood_average !== null"> / 4</small></strong>
           </div>
         </article>
         <article class="analytics-kpi-card physical-kpi">
-          <span class="analytics-kpi-icon">✧</span>
+          <span class="analytics-kpi-icon"><AppIcon name="physical-3" :size="27" /></span>
           <div>
             <span class="analytics-kpi-label">Средняя оценка состояния</span>
             <strong>{{ averageLabel(summary.physical_state_average) }}<small v-if="summary.physical_state_average !== null"> / 4</small></strong>
@@ -168,7 +160,7 @@ onMounted(() => loadPreset('30d'))
         </article>
       </section>
 
-      <div class="analytics-chart-grid">
+      <div :key="summary.period_start + '-' + summary.period_end" class="analytics-chart-grid period-swap">
         <RatingTimeline
           title="Настроение"
           description="Оценка настроения по сохранённым датам"
@@ -193,7 +185,7 @@ onMounted(() => loadPreset('30d'))
             <h2>Распределение оценок</h2>
             <p>Сколько раз выбирался каждый уровень по каждому показателю.</p>
           </div>
-          <span class="analytics-card-mark" aria-hidden="true">▤</span>
+          <span class="analytics-card-mark"><AppIcon name="reports" :size="25" /></span>
         </div>
         <div class="analytics-distribution-grid">
           <div class="analytics-distribution-group">
@@ -224,10 +216,10 @@ onMounted(() => loadPreset('30d'))
           <p>Экспортируется только дневник за выбранный период. Профиль и данные аккаунта в файл не попадают.</p>
         </div>
         <div class="analytics-export-actions">
-          <button class="secondary-button" type="button" :disabled="!!exporting" @click="exportData('csv')">
+          <button class="secondary-button" type="button" :disabled="loading || !!exporting" @click="exportData('csv')">
             {{ exporting === 'csv' ? 'Готовим CSV…' : 'Скачать CSV' }}
           </button>
-          <button class="secondary-button" type="button" :disabled="!!exporting" @click="exportData('json')">
+          <button class="secondary-button" type="button" :disabled="loading || !!exporting" @click="exportData('json')">
             {{ exporting === 'json' ? 'Готовим JSON…' : 'Скачать JSON' }}
           </button>
         </div>
@@ -238,6 +230,6 @@ onMounted(() => loadPreset('30d'))
         Средние значения — описательная арифметика по четырёхуровневой шкале, а не медицинская оценка.
         Графики показывают только сохранённые наблюдения и не объясняют причины изменений.
       </p>
-    </template>
+    </div>
   </section>
 </template>

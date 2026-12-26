@@ -39,7 +39,7 @@ async function submit(): Promise<void> {
     </div>
 
     <div class="auth-card">
-      <div class="auth-brand-mark">♥</div>
+      <img class="auth-brand-mark" src="/icons/brand-leaf.png" alt="" />
       <p class="eyebrow">С ВОЗВРАЩЕНИЕМ</p>
       <h2>Войти в Health Tracker</h2>
       <p class="auth-description">Продолжи вести дневник своего состояния.</p>
