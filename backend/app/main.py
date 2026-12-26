@@ -4,7 +4,7 @@ from app.core.config import settings
 
 app = FastAPI(
     title=settings.app_name,
-    version="0.3.0",
+    version="0.4.0",
     summary="Personal health and mood journal API",
     docs_url="/api/docs",
     openapi_url="/api/openapi.json",

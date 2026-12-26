@@ -1,6 +1,8 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import DashboardPage from '@/pages/DashboardPage.vue'
 import PlaceholderPage from '@/pages/PlaceholderPage.vue'
+import HistoryPage from '@/pages/HistoryPage.vue'
+import JournalEntryPage from '@/pages/JournalEntryPage.vue'
 import LoginPage from '@/pages/auth/LoginPage.vue'
 import RegisterPage from '@/pages/auth/RegisterPage.vue'
 import ProfilePage from '@/pages/ProfilePage.vue'
@@ -13,8 +15,16 @@ const router = createRouter({
     { path: '/register', name: 'register', component: RegisterPage, meta: { guestOnly: true } },
     { path: '/', name: 'home', component: DashboardPage, meta: { requiresAuth: true } },
     { path: '/profile', name: 'profile', component: ProfilePage, meta: { requiresAuth: true } },
+    { path: '/history', name: 'history', component: HistoryPage, meta: { requiresAuth: true } },
     {
-      path: '/:section(history|analytics|reports)',
+      path: '/journal/:entryDate',
+      name: 'journal-entry',
+      component: JournalEntryPage,
+      props: (route) => ({ entryDate: String(route.params.entryDate) }),
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/:section(analytics|reports)',
       name: 'placeholder',
       component: PlaceholderPage,
       meta: { requiresAuth: true },
