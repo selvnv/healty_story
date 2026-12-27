@@ -579,22 +579,22 @@ Backend проверяет, что дата допустима, а пользо�
 
 - Общий фрагмент `docker-compose.common.yml` содержит настройки БД, API и одноразового сервиса миграций.
 - Локальная среда: `docker-compose.local.yml`. Постоянные контейнеры nginx, app и db.
-- Production: `docker-compose.prod.yml`. Постоянные контейнеры app и db; Nginx работает на VDS и управляется инфраструктурным плейбуком.
+- Production: `docker-compose.prod.yml`. Постоянные контейнеры app и db; Nginx работает на сервере и настраивается отдельно.
 
-В production CI/CD собирает Vue в статику, доставляет её в webroot внешнего Nginx, а backend собирается на VDS из доставленных исходников.
+В production Vue собирается отдельно в статические файлы, которые доставляются в webroot внешнего Nginx. Backend собирается на сервере из доставленных исходников. Развёртывание возможно вручную или через любую систему CI/CD; конкретный инструмент не является частью архитектуры. Схемы обоих окружений приведены в README.
 
 ### 9.2. Сеть и порты
 
 - Локально контейнерный Nginx по умолчанию доступен на `127.0.0.1:10002`.
 - В production Nginx хоста принимает HTTPS и проксирует API на loopback `127.0.0.1:10002`.
 - PostgreSQL не публикуется наружу ни в одном окружении.
-- Конфигурация и TLS Nginx в production управляются плейбуком, не CI/CD.
+- Конфигурация и TLS Nginx в production управляются независимо от приложения; каталоги и конфигурация могут создаваться вручную, средствами управления инфраструктурой или CI/CD.
 
 ### 9.3. Постоянные данные
 
 - PostgreSQL volume.
 - Защищённые резервные копии вне основного volume.
-- Серверный `.env` с секретами не передаётся через CI.
+- Серверный `.env` с секретами не хранится в Git или артефактах сборки/доставки и сохраняется при обновлении.
 
 ### 9.4. Операционные команды
 
@@ -608,14 +608,16 @@ docker compose -f docker-compose.local.yml run --rm migrate
 docker compose -f docker-compose.local.yml down
 ```
 
-Production развёртывается через CI/CD; на VDS используется только production-файл:
+Production: при наличии настроенного `.env`, backend и обоих Compose-файлов (production и common) первичный запуск из каталога приложения:
 
 ```bash
+docker compose -f docker-compose.prod.yml build app
+docker compose -f docker-compose.prod.yml up -d --no-build
 docker compose -f docker-compose.prod.yml ps -a
 docker compose -f docker-compose.prod.yml logs -f app
 ```
 
-Не удаляй volume базы командой `down -v` без намерения удалить данные. Миграции выполняются один раз перед запуском API.
+Не удаляй volume базы командой `down -v` без намерения удалить данные. Миграции выполняются одноразовым сервисом перед запуском API. Полная процедура сборки frontend, первичного запуска и обновления приведена в README.
 
 ---
 

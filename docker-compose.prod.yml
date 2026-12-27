@@ -10,14 +10,14 @@ services:
     extends:
       file: docker-compose.common.yml
       service: migrate
-    image: health-tracker-backend:local
+    image: health-tracker-backend:prod
     pull_policy: never
 
   app:
     extends:
       file: docker-compose.common.yml
       service: app
-    image: health-tracker-backend:local
+    image: health-tracker-backend:prod
     pull_policy: never
     environment:
       APP_ENVIRONMENT: production

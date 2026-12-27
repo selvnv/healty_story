@@ -1,6 +1,6 @@
 # Health Tracker
 
-Персональный дневник настроения и физического самочувствия. Проект — модульный монолит: Vue-клиент, FastAPI REST API и PostgreSQL. Локально Nginx запускается в Docker Compose; в production статику раздаёт существующий Nginx на VDS, а CI/CD выполняет деплой.
+Персональный дневник настроения и физического самочувствия. Проект — модульный монолит: Vue-клиент, FastAPI REST API и PostgreSQL. Локально Nginx запускается в Docker Compose; в production статику раздаёт внешний Nginx на сервере. Развёртывание возможно вручную или через выбранную систему CI/CD.
 
 ## Состав проекта
 
@@ -22,7 +22,7 @@
 - Docker Engine;
 - Docker Compose plugin.
 
-Для запуска через Compose Node.js и Python на хосте не требуются — сборка происходит внутри контейнеров.
+Для запуска через Compose Node.js и Python на хосте не требуются — сборка backend и локального frontend происходит внутри контейнеров. В production дополнительно нужен Nginx, доступный по HTTPS, и среда сборки frontend (Node.js 22, например на рабочем компьютере, в контейнере или в CI/CD). Node.js на production-сервере не нужен, если туда доставляется готовая статика.
 
 ## Режимы запуска
 
@@ -31,15 +31,75 @@
 | Compose | `docker-compose.local.yml` | `docker-compose.prod.yml` |
 | Шаблон переменных | `.env.local.example` | `.env.prod.example` |
 | Nginx | Контейнер | Существующий Nginx на VDS |
-| Frontend | Сборка и раздача в контейнере Nginx | Сборка через CI/CD; dist доставляется в webroot |
+| Frontend | Сборка при создании образа Nginx, раздача из контейнера | Отдельная сборка; содержимое `dist/` доставляется в webroot |
 | API | Доступ через локальный Nginx, по умолчанию :10002 | `127.0.0.1:10002`, внешний Nginx проксирует `/api/` |
-| Запуск / обновление | Вручную | CI/CD |
+| Запуск / обновление | Docker Compose | Вручную или через CI/CD |
 
-Оба режима наследуют настройки из `docker-compose.common.yml`: это общий фрагмент, **не запускай его отдельно**. Всегда указывай нужный Compose-файл через `-f`. Не запускай оба режима одновременно в одном каталоге. Реальный файл с переменными в каждом окружении называется `.env`; шаблоны не содержат секретов, а существующий `.env` при обновлении сохраняется.
+Оба режима наследуют настройки из `docker-compose.common.yml`: это общий фрагмент, **не запускай его отдельно**. Всегда указывай нужный Compose-файл через `-f`. Не запускай оба режима одновременно в одном каталоге. Реальный файл с переменными в каждом окружении называется `.env`; шаблоны не содержат секретов, а существующий `.env` при обновлении сохраняется. Если нужно запускать оба окружения на одном хосте, используй разные каталоги/имена Compose-проектов и разные опубликованные порты, чтобы не разделять контейнеры, сеть и БД.
+
+## Архитектура окружений
+
+### Local
+
+```mermaid
+flowchart TB
+    subgraph HOST["Локальный компьютер"]
+        B["Браузер"]
+        subgraph DOCKER["Docker Compose — local"]
+            N["nginx — Nginx, порт 80"]
+            S["Vue: HTML, CSS, JS и другие файлы"]
+            A["app — FastAPI, порт 10002"]
+            M["migrate — Alembic, одноразовый"]
+            D[("db — PostgreSQL, порт 5432")]
+            V[("Docker volume: postgres_data")]
+            N -->|Чтение статики| S
+            N <-->|"REST /api/ через app:10002"| A
+            A <-->|SQL| D
+            M -->|Миграции| D
+            D --- V
+        end
+        B <-->|"HTTP localhost:10002"| N
+    end
+    A -.->|"HTTPS, по запросу"| AI["AI-провайдер — опционально"]
+    A -.->|"SMTP с TLS"| MAIL["Почтовый сервер — опционально"]
+```
+
+Контейнер Nginx содержит статику Vue и публикует только порт `HTTP_PORT` (по умолчанию `127.0.0.1:10002` → `80`). API и БД не публикуются на хосте; соединения между сервисами идут по Docker-сети `internal`. При сборке frontend Node.js используется только на этапе сборки образа.
+
+### Production
+
+```mermaid
+flowchart TB
+    B["Браузер пользователя"]
+    BUILD["Среда сборки frontend — Node.js, npm run build"]
+    subgraph HOST["Production-сервер"]
+        N["Внешний Nginx — TLS, порт 443"]
+        S["Webroot — содержимое frontend/dist"]
+        subgraph DOCKER["Docker Compose — production"]
+            A["app — FastAPI, порт 10002"]
+            M["migrate — Alembic, одноразовый"]
+            D[("db — PostgreSQL, порт 5432")]
+            V[("Docker volume: postgres_data")]
+            A <-->|SQL| D
+            M -->|Миграции| D
+            D --- V
+        end
+        N -->|Чтение статики| S
+        N <-->|"HTTP /api/ через 127.0.0.1:10002"| A
+    end
+    B <-->|HTTPS| N
+    BUILD -.->|Доставка готовых файлов| S
+    A -.->|"HTTPS, по запросу"| AI["AI-провайдер — опционально"]
+    A -.->|"SMTP с TLS"| MAIL["Почтовый сервер — опционально"]
+```
+
+Nginx работает вне Compose (на хосте или с эквивалентным доступом к его loopback-интерфейсу). TLS завершается на Nginx. Контейнер API опубликован только на `127.0.0.1` (порт `API_PORT`, по умолчанию 10002); порт внутри контейнера остаётся 10002. PostgreSQL не публикуется. В production нет дополнительного контейнера Nginx и постоянно работающего Node.js. Готовые файлы Vue можно собрать и доставить независимо от инструмента развёртывания.
+
+В обеих схемах порядок запуска: БД становится healthy → `migrate` успешно завершает `alembic upgrade head` → запускается `app`. В local Nginx дополнительно ждёт готовности API. Пунктиром показаны необязательные внешние интеграции и доставка статики, а не дополнительные постоянно работающие сервисы приложения.
 
 ## Локальная среда: запуск
 
-Для первой установки из корня проекта:
+Для первой установки из корня проекта (если `.env` ещё не существует):
 
 ```bash
 cp .env.local.example .env
@@ -52,9 +112,10 @@ openssl rand -hex 32
 openssl rand -hex 32
 ```
 
-Первое значение вставь в `DB_PASSWORD`, второе — в `SECRET_KEY`. Не используй один и тот же секрет для обеих переменных.
+Первое значение вставь в `DB_PASSWORD`, второе — в `SECRET_KEY`. Используй разные случайные hex-значения; для существующей БД не генерируй пароль повторно.
 
 ```bash
+docker compose -f docker-compose.local.yml config --quiet
 docker compose -f docker-compose.local.yml up -d --build
 docker compose -f docker-compose.local.yml ps -a
 ```
@@ -69,7 +130,7 @@ Compose поднимет PostgreSQL, применит миграции и зап
 - API readiness: <http://localhost:10002/api/v1/health/ready>
 - OpenAPI UI: <http://localhost:10002/api/docs>
 
-`HTTP_BIND` и `HTTP_PORT` управляют адресом, по которому доступен локальный Nginx; при изменении порта поправь `APP_PUBLIC_URL`, если используется SMTP.
+`HTTP_BIND` и `HTTP_PORT` управляют адресом, по которому доступен локальный Nginx; при изменении порта поправь `APP_PUBLIC_URL` и, если используется отдельный Vite, адрес proxy в `frontend/vite.config.ts`.
 
 ```bash
 # Логи
@@ -78,40 +139,92 @@ docker compose -f docker-compose.local.yml logs -f --tail=100
 docker compose -f docker-compose.local.yml down
 ```
 
-## Production (VDS): запуск и деплой
+## Production: запуск и развёртывание
 
-Предполагается, что на хосте развернут собственный инстанс Nginx, который отдает статику и проксирует запросы от фронтенда к API
+На сервере нужен внешний Nginx, который принимает HTTPS, отдаёт статические файлы и проксирует `/api/` на локальный порт API. Ниже описана процедура ручного запуска; те же операции можно автоматизировать любой системой CI/CD. Создание каталогов и настройка Nginx могут выполняться вручную или средствами управления инфраструктурой.
 
-1. Подготовь на хосте каталоги, конфигурацию Nginx (пример `nginx/host.prod.conf.example`).
-2. Создай на VDS `.env` по шаблону `.env.prod.example` **только если его ещё нет**. Сгенерируй независимые секреты, укажи публичный адрес Nginx через который выполняется доступ к приложению в `APP_PUBLIC_URL` и сохрани права 0600. Не доставляй `.env` через CI.
-3. Настрой SSH Secrets в CI/CD.
-4. Запусти **Actions → Deploy Health Tracker → Run workflow** или отправь новый тег `v*.*.*`. CI соберёт frontend, доставит только необходимые prod-файлы, соберёт backend на VDS, применит миграции и опубликует статику только после проверки API.
+### Подготовка каталогов и конфигурации
 
-После деплоя из каталога приложения (например, `/services/apps/healty_story`):
+Пример структуры (пути к файлам приложения и статики в реальной эксплуатации могут отличаться):
+
+```text
+/srv/health-tracker/                 # каталог приложения
+├── backend/
+├── docker-compose.common.yml
+├── docker-compose.prod.yml
+└── .env
+
+/var/www/health-tracker/             # webroot Nginx
+├── index.html
+├── assets/
+├── icons/
+└── fonts/
+```
+
+1. Создай каталог приложения и отдельный webroot для frontend. Доставь в каталог приложения `backend/`, `docker-compose.common.yml` и `docker-compose.prod.yml` из одной версии проекта.
+2. Создай `.env` по шаблону `.env.prod.example` **только если его ещё нет**. Сгенерируй независимые секреты `DB_PASSWORD` и `SECRET_KEY` (два отдельных вызова `openssl rand -hex 32`), задай `APP_PUBLIC_URL` (публичный HTTPS-origin приложения, например `https://tracker.example.com`) и сохрани права доступа `0600` на Linux. Не включай реальный `.env` в Git, frontend или артефакты сборки/доставки; при обновлении не перезаписывай его.
+3. Подготовь Nginx: настрой TLS, перенаправление HTTP на HTTPS и директивы из `nginx/host.prod.conf.example` внутри HTTPS server-блока. Задай свой `server_name` и путь `root` к webroot; Nginx должен иметь права чтения статики. Если он запущен в контейнере, путь должен быть доступен внутри контейнера, а прокси должен иметь доступ к loopback хоста (например, `network_mode: host` на Linux).
+4. Проверь, что `API_PORT` свободен на сервере. При изменении значения также обнови `proxy_pass` в Nginx. Не публикуй порт API на внешнем интерфейсе. Проверь конфигурацию Nginx (`nginx -t` в среде его запуска) и примени её штатным для сервера способом.
+
+### Сборка и запуск backend
+
+Из каталога приложения, после настройки `.env`:
+
+```bash
+docker compose -f docker-compose.prod.yml config --quiet
+docker compose -f docker-compose.prod.yml build app
+docker compose -f docker-compose.prod.yml up -d --no-build
+```
+
+Выполняй команды последовательно; при ошибке не переходи к следующей. Образ `health-tracker-backend:prod` собирается один раз для `app` и `migrate`. Compose запускает БД, ждёт её готовности и успешного завершения миграций, затем запускает API.
+
+Проверь состояние и готовность (для порта по умолчанию):
 
 ```bash
 docker compose -f docker-compose.prod.yml ps -a
+docker compose -f docker-compose.prod.yml logs migrate --tail=80
 docker compose -f docker-compose.prod.yml logs app --tail=80
 curl -fsS http://127.0.0.1:10002/api/v1/health/ready
-curl -fsS https://unlogic.online/api/v1/health/ready
 ```
 
-При изменении серверного `.env` на уже работающем экземпляре достаточно пересоздать контейнер API без повторной сборки; БД и статические файлы остаются:
+Для `migrate` состояние `Exited (0)` нормально: это одноразовый контейнер. Если миграции завершились с ошибкой или API не готов, не публикуй новую версию frontend.
+
+### Сборка и публикация frontend
+
+В среде сборки с Node.js 22, из корня той же версии проекта:
+
+```bash
+cd frontend
+npm install
+npm run build
+```
+
+Доставь всё **содержимое** `frontend/dist/` (включая `index.html`, `assets/`, `icons/` и `fonts/`) в webroot внешнего Nginx. Исходники Vue, `node_modules`, `.env` и backend в webroot не копируются. Сохраняй согласованность версий API и frontend; при обновлении сначала доставь новые статические файлы, затем соответствующий `index.html`.
+
+Проверь HTTPS через свой домен (замени пример):
+
+```bash
+curl -fsS https://tracker.example.com/api/v1/health/ready
+```
+
+Открой публичный адрес приложения, проверь вход и переход на внутренние страницы Vue Router. После изменения конфигурации Nginx проверь её и перезагрузи Nginx; при простой замене статики перезагрузка Nginx обычно не требуется.
+
+### Изменение настроек и остановка
+
+Если меняются только параметры API в `.env` (например, AI, SMTP, регистрация) на уже работающем экземпляре, пересоздай контейнер API без повторной сборки; БД и статические файлы остаются:
 
 ```bash
 docker compose -f docker-compose.prod.yml up -d --no-deps --no-build --force-recreate app
 ```
 
-Для первичного ручного запуска **только backend** при уже доставленных исходниках и конфигурации, созданном `.env` и подготовленных каталогах (полноценную публикацию frontend делает CI):
+При смене `API_PORT` также меняется Nginx upstream. Не меняй `DB_PASSWORD` в существующей БД без отдельной процедуры смены пароля PostgreSQL.
 
 ```bash
-docker compose -f docker-compose.prod.yml build app
-docker compose -f docker-compose.prod.yml up -d --no-build --wait db
-docker compose -f docker-compose.prod.yml run --rm --no-deps -T migrate
-docker compose -f docker-compose.prod.yml up -d --no-deps --no-build --wait app
+# Логи
+docker compose -f docker-compose.prod.yml logs -f --tail=100
+# Остановить с сохранением данных
+docker compose -f docker-compose.prod.yml down
 ```
-
-На существующем production-экземпляре обновляйся через CI/CD, чтобы сохранялась согласованная последовательность тестов, сборки, миграций и публикации. Подробная инструкция: [docs/DEPLOY_PROD.md](docs/DEPLOY_PROD.md).
 
 ## Первый аккаунт и регистрация
 
@@ -141,34 +254,38 @@ Nginx принимает зашифрованный HTTPS-запрос, расш
 
 В production обязательно:
 
-- Установи `APP_ENVIRONMENT=production`.
+- Используй `APP_ENVIRONMENT=production` и `SECURE_COOKIES=true` (оба значения дополнительно принудительно заданы в `docker-compose.prod.yml`).
 - Установи уникальный `SECRET_KEY` длиной не менее 32 символов.
-- Установи `SECURE_COOKIES=true`, когда HTTPS завершается на публичном Nginx.
-  - После успешной авторизации приложение выдаёт браузеру cookie с идентификатором сессии. Благодаря этому пользователю не нужно повторно вводить логин и пароль при каждом запросе.
-  - При включении: `SECURE_COOKIES=true` бэкенд устанавливает атрибут `Secure` для соответствующих cookies.
-  - Атрибут Secure указывает браузеру, что cookie разрешается отправлять только через HTTPS (за исключением особого поведения localhost). Это снижает риск перехвата идентификатора сессии при незашифрованном соединении
-  - Ограничение `Secure` проверяется браузером
+- `SECURE_COOKIES=true` устанавливает атрибут `Secure`: браузер отправляет соответствующие cookies через HTTPS. Для этого достаточно HTTPS между браузером и Nginx; HTTP между Nginx и локальным API не мешает авторизации. В local по HTTP используется `SECURE_COOKIES=false`.
 - Настрой HTTPS и заголовки `X-Forwarded-Proto` / `Host` на внешнем Nginx.
 - Не публикуй PostgreSQL наружу.
 - Ограничь доступ к серверу и регулярно делай резервные копии базы данных за пределами основного Docker volume.
 
-В production хостовый Nginx проксирует только `/api/` напрямую на `http://127.0.0.1:10002` (или значение `API_PORT`) без изменения префикса, передаёт `proxy_set_header Host $http_host;` и `proxy_set_header X-Forwarded-Proto $scheme;`. Используй именно `$http_host`, а не `$host`: `$host` может убрать нестандартный порт, из-за чего CSRF-проверка сравнит, например, `localhost:10002` из заголовка браузера `Origin` с `localhost` и вернёт `403 Недопустимый источник запроса`. В `.env` при этом должны быть `APP_ENVIRONMENT=production` и `SECURE_COOKIES=true`.
+В production хостовый Nginx проксирует только `/api/` напрямую на `http://127.0.0.1:10002` (или значение `API_PORT`) без изменения префикса, передаёт `proxy_set_header Host $http_host;` и `proxy_set_header X-Forwarded-Proto $scheme;`. Используй именно `$http_host`, а не `$host`: `$host` может убрать нестандартный порт, из-за чего CSRF-проверка сравнит, например, `localhost:10002` из заголовка браузера `Origin` с `localhost` и вернёт `403 Недопустимый источник запроса`. В production-файле Compose эти параметры уже принудительно включены.
 
 ## Обновление уже запущенного экземпляра
 
-Если ты обновляешь предыдущую версию стартового каркаса:
+Перед обновлением сделай резервную копию БД вне основного Docker volume и обнови файлы проекта, сохранив свой `.env`, имя Compose-проекта и volume. При переходе со старых конфигураций проверь значения `HTTP_PORT` / `API_PORT` и `APP_PUBLIC_URL`: существующий `.env` имеет приоритет над значениями по умолчанию. Если раньше на сервере использовался локальный Nginx из Compose, до замены конфигурации останови прежний стек по его Compose-файлу (без `-v`), чтобы старый контейнер не занимал порт API.
 
-1. Сделай резервную копию БД.
-2. Обнови файлы проекта, сохранив свой `.env`.
-3. Для локальной среды выполни:
+Для локальной среды выполни:
 
 ```bash
 docker compose -f docker-compose.local.yml up -d --build
 ```
 
-На VDS обновление выполняется через CI/CD.
+В production сначала подготовь новую сборку frontend, затем из каталога приложения:
 
-Контейнер `migrate` автоматически применит недостающие ревизии Alembic (включая `0002_auth`, `0003_profile_weight` и `0004_journal`). Существующие данные PostgreSQL сохраняются в volume `postgres_data`.
+```bash
+docker compose -f docker-compose.prod.yml build app
+docker compose -f docker-compose.prod.yml up -d --no-build --wait db
+docker compose -f docker-compose.prod.yml stop app
+docker compose -f docker-compose.prod.yml run --rm --no-deps -T migrate
+docker compose -f docker-compose.prod.yml up -d --no-deps --no-build --wait app
+```
+
+Это последовательное обновление с коротким простоем API: не запускай новую версию, если миграции завершились с ошибкой. Проверь готовность API, затем опубликуй frontend по инструкции выше. Эти же шаги можно выполнять средствами CI/CD; отдельный pipeline не является требованием запуска.
+
+Миграции применяют недостающие ревизии Alembic. Существующие данные PostgreSQL сохраняются в volume `postgres_data`, если имя Compose-проекта и том не изменены.
 
 **Не используй `down -v` ни в одном окружении, если не собираешься удалить volume базы данных.**
 
@@ -266,7 +383,7 @@ curl -b cookies.txt -c cookies.txt \\
 docker compose -f docker-compose.local.yml run --rm migrate
 ```
 
-В production миграции применяются скриптом CI/CD до запуска API. Не запускай миграции одновременно с обновлением.
+В production при первом запуске Compose ждёт успешного завершения `migrate`. При обновлении используй последовательность команд из раздела «Обновление уже запущенного экземпляра». Не запускай несколько миграций параллельно.
 
 Локальный запуск тестов:
 
@@ -280,13 +397,21 @@ pytest
 
 ## Разработка frontend локально
 
+Сначала запусти локальный Compose-стек из корня проекта:
+
+```bash
+docker compose -f docker-compose.local.yml up -d --build
+```
+
+Дождись готовности API, затем в отдельном терминале:
+
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
 
-Для локальной разработки proxy `/api` настроен в `vite.config.ts` на `http://127.0.0.1:10002`. При отдельном запуске Vite backend и PostgreSQL должны быть доступны на этих адресах. Перед локальным запуском backend один раз примени миграции из каталога `backend`: `alembic upgrade head`. Для первого знакомства проще использовать полный запуск через Docker Compose.
+Открывай <http://localhost:5173> для hot reload. Proxy `/api` в `vite.config.ts` направляет запросы через локальный Nginx на `http://127.0.0.1:10002`. При нестандартном `HTTP_PORT` обнови target. Vite сохраняет исходный `Host`, включая порт 5173, для CSRF-проверки. Не нужно отдельно публиковать PostgreSQL или API и повторно применять миграции. Ссылки из SMTP-писем по-прежнему формируются из `APP_PUBLIC_URL`.
 
 
 ## Исправление 403 «Недопустимый источник запроса» при локальной регистрации
@@ -577,4 +702,4 @@ docker compose -f docker-compose.local.yml logs migrate
 docker compose -f docker-compose.local.yml ps
 ```
 
-Миграция применяется автоматически. На VDS выполняй деплой через CI/CD. Не используй `docker compose -f docker-compose.local.yml down -v` или аналогичный production-вариант.
+Миграция применяется автоматически. В production следуй разделу «Обновление уже запущенного экземпляра», вручную или через CI/CD. Не используй `docker compose -f docker-compose.local.yml down -v` или аналогичный production-вариант.

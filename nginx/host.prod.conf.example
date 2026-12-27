@@ -1,20 +1,21 @@
-# Example: include these directives inside the TLS server block managed by Ansible.
-# Host Nginx / network_mode: host. If container mounts translate paths, use the
-# equivalent path inside Nginx. HTTP->HTTPS, ACME and SSL parameters are managed
-# by the existing Nginx playbook, NOT by this repository or deployment workflow.
-#
-# server_name unlogic.online;
+# Include these directives inside an HTTPS server block. Configure the domain,
+# TLS certificates and HTTP->HTTPS redirect separately. Nginx must be able to
+# read the static files and reach the loopback port of the backend on the host.
+# For a host-networked Nginx container, use the corresponding mounted webroot.
+# The paths and domain below are examples; adjust them to your infrastructure.
+# server_name tracker.example.com;
 
-root /services/apps/nginx/web/static/unlogic.online;
+root /var/www/health-tracker;
 index index.html;
 
-# Recommended if not already provided by common/http_params.conf or ssl_params.conf.
+# Recommended if these are not already set in the server or HTTP configuration.
 # Preserve all inherited security headers (such as HSTS) if adding these locally.
 # add_header X-Content-Type-Options nosniff always;
 # add_header Referrer-Policy strict-origin-when-cross-origin always;
 # add_header X-Frame-Options DENY always;
 
 location /api/ {
+    # Match the published API_PORT (default 10002). Do not add a trailing slash.
     # Preserve the /api/... prefix and the browser's original Host for CSRF.
     proxy_pass http://127.0.0.1:10002;
     proxy_http_version 1.1;
