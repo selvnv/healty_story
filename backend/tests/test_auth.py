@@ -168,8 +168,8 @@ def test_auth_accepts_same_origin_when_request_uses_non_default_port(client):
         json={"email": "local@example.com", "password": "correct-horse-battery"},
         headers={
             **auth_headers(csrf),
-            "Host": "localhost:8080",
-            "Origin": "http://localhost:8080",
+            "Host": "localhost:10002",
+            "Origin": "http://localhost:10002",
         },
     )
     assert response.status_code == 201

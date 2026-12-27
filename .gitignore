@@ -1,4 +1,7 @@
 .env
+.env.*
+!.env.local.example
+!.env.prod.example
 __pycache__/
 *.py[cod]
 .pytest_cache/
@@ -10,4 +13,3 @@ coverage/
 .DS_Store
 .idea/
 .vscode/
-backup.sql

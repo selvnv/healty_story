@@ -1,18 +1,19 @@
 # Health Tracker
 
-Персональный дневник настроения и физического самочувствия. Проект — модульный монолит: Vue-клиент, FastAPI REST API, PostgreSQL и Nginx запускаются через Docker Compose.
+Персональный дневник настроения и физического самочувствия. Проект — модульный монолит: Vue-клиент, FastAPI REST API и PostgreSQL. Локально Nginx запускается в Docker Compose; в production статику раздаёт существующий Nginx на VDS, а CI/CD выполняет деплой.
 
 ## Состав проекта
 
 - `frontend/` — Vue 3 + TypeScript + Vite. В production собирается в статические файлы и раздаётся Nginx. Интерфейс оформлен в стиле «Тихая оранжерея» (Bio-Tech): светлая ботаническая палитра, пиксельные PNG-спрайты и локальные иллюстрации в `frontend/public/assets/` и `frontend/public/icons/`.
 - `backend/` — FastAPI, SQLAlchemy 2, Alembic и функциональные модули.
-- `backend/app/modules/auth/` — регистрация, вход, серверные сессии и CSRF-защита.
-- `backend/app/modules/profile/` — персональные сведения и часовой пояс.
-- `backend/app/modules/weight/` — история измерений веса.
-- `backend/app/modules/journal/` — ежедневные записи настроения и физического состояния, история и редактирование.
-- `backend/app/modules/analytics/` — сводная статистика и экспорт записей в CSV/JSON.
-- `backend/app/modules/ai_reports/` — генерация структурированных отчётов через OpenAI-compatible API и хранение истории.
-- `nginx/` — SPA fallback и reverse proxy для `/api/`.
+  - `backend/app/modules/auth/` — регистрация, вход, серверные сессии и CSRF-защита.
+  - `backend/app/modules/profile/` — персональные сведения и часовой пояс.
+  - `backend/app/modules/weight/` — история измерений веса.
+  - `backend/app/modules/journal/` — ежедневные записи настроения и физического состояния, история и редактирование.
+  - `backend/app/modules/analytics/` — сводная статистика и экспорт записей в CSV/JSON.
+  - `backend/app/modules/ai_reports/` — генерация структурированных отчётов через OpenAI-compatible API и хранение истории.
+- `nginx/default.local.conf` — конфигурация контейнерного Nginx для локальной разработки; `nginx/host.prod.conf.example` — пример директив для Nginx на VDS.
+- `docker-compose.common.yml` — общие настройки PostgreSQL, миграций и API; `docker-compose.local.yml` и `docker-compose.prod.yml` — отдельные точки входа.
 - `db` — PostgreSQL с постоянным Docker volume.
 - `migrate` — одноразовый контейнер, который выполняет `alembic upgrade head` перед запуском API.
 
@@ -23,10 +24,25 @@
 
 Для запуска через Compose Node.js и Python на хосте не требуются — сборка происходит внутри контейнеров.
 
-## Первый запуск
+## Режимы запуска
+
+| | Локальная среда | Production (VDS) |
+|---|---|---|
+| Compose | `docker-compose.local.yml` | `docker-compose.prod.yml` |
+| Шаблон переменных | `.env.local.example` | `.env.prod.example` |
+| Nginx | Контейнер | Существующий Nginx на VDS |
+| Frontend | Сборка и раздача в контейнере Nginx | Сборка через CI/CD; dist доставляется в webroot |
+| API | Доступ через локальный Nginx, по умолчанию :10002 | `127.0.0.1:10002`, внешний Nginx проксирует `/api/` |
+| Запуск / обновление | Вручную | CI/CD |
+
+Оба режима наследуют настройки из `docker-compose.common.yml`: это общий фрагмент, **не запускай его отдельно**. Всегда указывай нужный Compose-файл через `-f`. Не запускай оба режима одновременно в одном каталоге. Реальный файл с переменными в каждом окружении называется `.env`; шаблоны не содержат секретов, а существующий `.env` при обновлении сохраняется.
+
+## Локальная среда: запуск
+
+Для первой установки из корня проекта:
 
 ```bash
-cp .env.example .env
+cp .env.local.example .env
 ```
 
 Сгенерируй два независимых секрета:
@@ -36,40 +52,84 @@ openssl rand -hex 32
 openssl rand -hex 32
 ```
 
-Первое значение вставь в `DB_PASSWORD`, второе — в `SECRET_KEY`. Не используй один и тот же секрет для обеих переменных. Hex-строки удобны тем, что не требуют URL-кодирования при формировании строки подключения.
-
-Затем запусти проект:
+Первое значение вставь в `DB_PASSWORD`, второе — в `SECRET_KEY`. Не используй один и тот же секрет для обеих переменных.
 
 ```bash
-docker compose up --build -d
+docker compose -f docker-compose.local.yml up -d --build
+docker compose -f docker-compose.local.yml ps -a
 ```
 
-Compose поднимет PostgreSQL, дождётся его готовности, выполнит миграции и только после этого запустит API и Nginx.
-
-Открой <http://localhost:8080>.
+Compose поднимет PostgreSQL, применит миграции и запустит API и локальный Nginx. Открой <http://localhost:10002>.
 
 Полезные адреса:
 
-- UI: <http://localhost:8080>
-- Регистрация: <http://localhost:8080/register>
-- API liveness: <http://localhost:8080/api/v1/health/live>
-- API readiness + проверка БД: <http://localhost:8080/api/v1/health/ready>
-- OpenAPI UI: <http://localhost:8080/api/docs>
+- UI: <http://localhost:10002>
+- Регистрация: <http://localhost:10002/register>
+- API liveness: <http://localhost:10002/api/v1/health/live>
+- API readiness: <http://localhost:10002/api/v1/health/ready>
+- OpenAPI UI: <http://localhost:10002/api/docs>
 
-## Первый аккаунт и регистрация семьи
+`HTTP_BIND` и `HTTP_PORT` управляют адресом, по которому доступен локальный Nginx; при изменении порта поправь `APP_PUBLIC_URL`, если используется SMTP.
 
-Первый аккаунт на ещё не инициализированной БД можно создать даже при `REGISTRATION_ENABLED=false`. После первой успешной регистрации это исключение больше не действует, даже если последний аккаунт удалён.
+```bash
+# Логи
+docker compose -f docker-compose.local.yml logs -f --tail=100
+# Остановить с сохранением данных
+docker compose -f docker-compose.local.yml down
+```
 
-Чтобы разрешить создание аккаунтов для родных:
+## Production (VDS): запуск и деплой
+
+Предполагается, что на хосте развернут собственный инстанс Nginx, который отдает статику и проксирует запросы от фронтенда к API
+
+1. Подготовь на хосте каталоги, конфигурацию Nginx (пример `nginx/host.prod.conf.example`).
+2. Создай на VDS `.env` по шаблону `.env.prod.example` **только если его ещё нет**. Сгенерируй независимые секреты, укажи публичный адрес Nginx через который выполняется доступ к приложению в `APP_PUBLIC_URL` и сохрани права 0600. Не доставляй `.env` через CI.
+3. Настрой SSH Secrets в CI/CD.
+4. Запусти **Actions → Deploy Health Tracker → Run workflow** или отправь новый тег `v*.*.*`. CI соберёт frontend, доставит только необходимые prod-файлы, соберёт backend на VDS, применит миграции и опубликует статику только после проверки API.
+
+После деплоя из каталога приложения (например, `/services/apps/healty_story`):
+
+```bash
+docker compose -f docker-compose.prod.yml ps -a
+docker compose -f docker-compose.prod.yml logs app --tail=80
+curl -fsS http://127.0.0.1:10002/api/v1/health/ready
+curl -fsS https://unlogic.online/api/v1/health/ready
+```
+
+При изменении серверного `.env` на уже работающем экземпляре достаточно пересоздать контейнер API без повторной сборки; БД и статические файлы остаются:
+
+```bash
+docker compose -f docker-compose.prod.yml up -d --no-deps --no-build --force-recreate app
+```
+
+Для первичного ручного запуска **только backend** при уже доставленных исходниках и конфигурации, созданном `.env` и подготовленных каталогах (полноценную публикацию frontend делает CI):
+
+```bash
+docker compose -f docker-compose.prod.yml build app
+docker compose -f docker-compose.prod.yml up -d --no-build --wait db
+docker compose -f docker-compose.prod.yml run --rm --no-deps -T migrate
+docker compose -f docker-compose.prod.yml up -d --no-deps --no-build --wait app
+```
+
+На существующем production-экземпляре обновляйся через CI/CD, чтобы сохранялась согласованная последовательность тестов, сборки, миграций и публикации. Подробная инструкция: [docs/DEPLOY_PROD.md](docs/DEPLOY_PROD.md).
+
+## Первый аккаунт и регистрация
+
+Первый аккаунт на ещё не инициализированной БД можно создать даже при `REGISTRATION_ENABLED=false`. После первой успешной регистрации это исключение больше не действует, даже если удалён последний аккаунт.
+
+Чтобы разрешить создание аккаунтов:
 
 1. Установи `REGISTRATION_ENABLED=true` в `.env`.
-2. Выполни `docker compose up -d`.
+2. Пересоздай API командой для нужной среды (локально: `docker compose -f docker-compose.local.yml up -d --no-deps app`; production: `docker compose -f docker-compose.prod.yml up -d --no-deps --no-build --force-recreate app`).
 3. Создай нужные аккаунты через `/register`.
-4. Верни `REGISTRATION_ENABLED=false` и снова выполни `docker compose up -d`.
+4. Верни `REGISTRATION_ENABLED=false` и повтори ту же команду для API.
 
 Пароль должен содержать не менее 12 символов. Email нормализуется к нижнему регистру. При настроенном SMTP можно подтвердить email в профиле и восстановить пароль через одноразовую ссылку. Подтверждение необязательно для обычного входа.
 
 ## Авторизация и безопасность
+
+Nginx принимает зашифрованный HTTPS-запрос, расшифровывает его и передаёт бэкенду по обычному HTTP. Это называется TLS termination — терминация TLS.
+
 
 - Используются серверные сессии, а не JWT.
 - Браузер получает случайный session token в cookie `HttpOnly`, `SameSite=Lax`.
@@ -84,11 +144,15 @@ Compose поднимет PostgreSQL, дождётся его готовност�
 - Установи `APP_ENVIRONMENT=production`.
 - Установи уникальный `SECRET_KEY` длиной не менее 32 символов.
 - Установи `SECURE_COOKIES=true`, когда HTTPS завершается на публичном Nginx.
+  - После успешной авторизации приложение выдаёт браузеру cookie с идентификатором сессии. Благодаря этому пользователю не нужно повторно вводить логин и пароль при каждом запросе.
+  - При включении: `SECURE_COOKIES=true` бэкенд устанавливает атрибут `Secure` для соответствующих cookies.
+  - Атрибут Secure указывает браузеру, что cookie разрешается отправлять только через HTTPS (за исключением особого поведения localhost). Это снижает риск перехвата идентификатора сессии при незашифрованном соединении
+  - Ограничение `Secure` проверяется браузером
 - Настрой HTTPS и заголовки `X-Forwarded-Proto` / `Host` на внешнем Nginx.
 - Не публикуй PostgreSQL наружу.
 - Ограничь доступ к серверу и регулярно делай резервные копии базы данных за пределами основного Docker volume.
 
-Пример для существующего host-level Nginx: проксируй внешний HTTPS-трафик на `http://127.0.0.1:8080` и передавай `proxy_set_header Host $http_host;` и `proxy_set_header X-Forwarded-Proto $scheme;`. Используй именно `$http_host`, а не `$host`: `$host` может убрать нестандартный порт, из-за чего CSRF-проверка сравнит, например, `localhost:8080` из заголовка браузера `Origin` с `localhost` и вернёт `403 Недопустимый источник запроса`. В `.env` при этом должны быть `APP_ENVIRONMENT=production` и `SECURE_COOKIES=true`.
+В production хостовый Nginx проксирует только `/api/` напрямую на `http://127.0.0.1:10002` (или значение `API_PORT`) без изменения префикса, передаёт `proxy_set_header Host $http_host;` и `proxy_set_header X-Forwarded-Proto $scheme;`. Используй именно `$http_host`, а не `$host`: `$host` может убрать нестандартный порт, из-за чего CSRF-проверка сравнит, например, `localhost:10002` из заголовка браузера `Origin` с `localhost` и вернёт `403 Недопустимый источник запроса`. В `.env` при этом должны быть `APP_ENVIRONMENT=production` и `SECURE_COOKIES=true`.
 
 ## Обновление уже запущенного экземпляра
 
@@ -96,17 +160,17 @@ Compose поднимет PostgreSQL, дождётся его готовност�
 
 1. Сделай резервную копию БД.
 2. Обнови файлы проекта, сохранив свой `.env`.
-3. Добавь в `.env` переменные `SECRET_KEY` и `SECURE_COOKIES` (для локального тестирования `SECURE_COOKIES=false`; для production за HTTPS — `true`).
-4. Убедись, что `SECRET_KEY` сгенерирован отдельно и не совпадает с `DB_PASSWORD`.
-5. Выполни:
+3. Для локальной среды выполни:
 
 ```bash
-docker compose up --build -d
+docker compose -f docker-compose.local.yml up -d --build
 ```
+
+На VDS обновление выполняется через CI/CD.
 
 Контейнер `migrate` автоматически применит недостающие ревизии Alembic (включая `0002_auth`, `0003_profile_weight` и `0004_journal`). Существующие данные PostgreSQL сохраняются в volume `postgres_data`.
 
-**Не используй `docker compose down -v`, если не собираешься удалить volume базы данных.**
+**Не используй `down -v` ни в одном окружении, если не собираешься удалить volume базы данных.**
 
 ## Профиль и история веса
 
@@ -184,23 +248,25 @@ docker compose up --build -d
 
 ```bash
 # Получить token и cookie
-curl -c cookies.txt http://localhost:8080/api/v1/auth/csrf
+curl -c cookies.txt http://localhost:10002/api/v1/auth/csrf
 
 # Подставить token из JSON-ответа
 curl -b cookies.txt -c cookies.txt \\
   -H 'Content-Type: application/json' \\
   -H 'X-CSRF-Token: <csrf_token>' \\
   -d '{"email":"you@example.com","password":"a-long-unique-password"}' \\
-  http://localhost:8080/api/v1/auth/register
+  http://localhost:10002/api/v1/auth/register
 ```
 
 ## Миграции и тесты backend
 
-В Compose миграции запускаются автоматически. Вручную их можно выполнить так:
+В локальном Compose миграции запускаются автоматически. Вручную их можно выполнить так:
 
 ```bash
-docker compose run --rm migrate
+docker compose -f docker-compose.local.yml run --rm migrate
 ```
+
+В production миграции применяются скриптом CI/CD до запуска API. Не запускай миграции одновременно с обновлением.
 
 Локальный запуск тестов:
 
@@ -220,12 +286,12 @@ npm install
 npm run dev
 ```
 
-Для локальной разработки proxy `/api` настроен в `vite.config.ts` на `http://127.0.0.1:8000`. При отдельном запуске Vite backend и PostgreSQL должны быть доступны на этих адресах. Перед локальным запуском backend один раз примени миграции из каталога `backend`: `alembic upgrade head`. Для первого знакомства проще использовать полный запуск через Docker Compose.
+Для локальной разработки proxy `/api` настроен в `vite.config.ts` на `http://127.0.0.1:10002`. При отдельном запуске Vite backend и PostgreSQL должны быть доступны на этих адресах. Перед локальным запуском backend один раз примени миграции из каталога `backend`: `alembic upgrade head`. Для первого знакомства проще использовать полный запуск через Docker Compose.
 
 
 ## Исправление 403 «Недопустимый источник запроса» при локальной регистрации
 
-Если приложение открыто по адресу `http://localhost:8080`, заголовок браузера `Origin` содержит `http://localhost:8080`. Внутренний Nginx должен передавать backend исходный `Host` вместе с портом. В `nginx/default.conf` для этого используется `proxy_set_header Host $http_host;` (не `$host`). После обновления конфигурации пересобери/перезапусти Nginx: `docker compose up -d --build nginx`.
+Если приложение открыто по адресу `http://localhost:10002`, заголовок браузера `Origin` содержит `http://localhost:10002`. Внутренний Nginx должен передавать backend исходный `Host` вместе с портом. В `nginx/default.local.conf` для этого используется `proxy_set_header Host $http_host;` (не `$host`). После обновления конфигурации пересобери/перезапусти Nginx: `docker compose -f docker-compose.local.yml up -d --build nginx`.
 
 Ответ `401` от `GET /api/v1/auth/me` до входа ожидаем: frontend проверяет, есть ли действующая сессия, и получает `401`, когда пользователь ещё не авторизован. Это не причина ошибки регистрации. Ошибка регистрации `403 Недопустимый источник запроса` связана с проверкой `Origin` и портом в `Host`.
 
@@ -304,10 +370,13 @@ AI_TIMEOUT_SECONDS=60
 AI_MAX_COMMENT_CHARS=300
 ```
 
-`AI_API_BASE_URL` должен быть базовым URL API с поддержкой `POST /chat/completions`. Для другого совместимого провайдера замени URL и модель на значения из его документации. Если `AI_API_KEY` или `AI_MODEL` пустые, генерация отключена. После изменения `.env` пересоздай backend:
+`AI_API_BASE_URL` должен быть базовым URL API с поддержкой `POST /chat/completions`. Для другого совместимого провайдера замени URL и модель на значения из его документации. Если `AI_API_KEY` или `AI_MODEL` пустые, генерация отключена. После изменения `.env` пересоздай backend (в нужном окружении):
 
 ```bash
-docker compose up -d --build app
+# Локально
+docker compose -f docker-compose.local.yml up -d --no-deps app
+# Production (на работающем экземпляре)
+docker compose -f docker-compose.prod.yml up -d --no-deps --no-build --force-recreate app
 ```
 
 Ключ передаётся только backend-контейнеру, не включается в frontend bundle и не возвращается клиенту. Не коммить `.env` в Git.
@@ -373,12 +442,12 @@ AI-отчёты не являются экстренной оценкой сим
 
 Версия 0.8.0 исправляет визуальную непоследовательность предыдущего обновления: вместо Unicode-символов и emoji интерфейс использует локальные пиксельные PNG-спрайты. Добавлены отдельные иконки навигации и действий, четыре пиксельных персонажа настроения, четыре пиксельных персонажа физического состояния, аватар по умолчанию и робот-помощник для AI-раздела. Усилены пиксельные контуры карточек, тени, выбранные состояния и маркеры графиков; экраны входа и регистрации используют ту же светлую городскую сцену.
 
-Изменения затрагивают только frontend и локальные изображения: backend, API, БД и миграции не меняются. После обновления пересобери Nginx: `docker compose up -d --build nginx`. Backend и PostgreSQL пересоздавать не требуется.
+Изменения затрагивают только frontend и локальные изображения: backend, API, БД и миграции не меняются. После обновления пересобери Nginx: `docker compose -f docker-compose.local.yml up -d --build nginx`. Backend и PostgreSQL пересоздавать не требуется.
 
 
 ## Исправление сборки интерфейса (0.8.1)
 
-В `App.vue` путь к аватару по умолчанию исправлен с `/assets/avatar-default.png` на `/icons/avatar-default.png`. Файл находится в `frontend/public/icons/avatar-default.png`; Vite копирует содержимое `public/` в корень production-сборки. Исправление устраняет ошибку Rollup `Failed to resolve import "/assets/avatar-default.png"`. Backend, API, схема БД и миграции не менялись. Пересобери frontend/Nginx: `docker compose up -d --build nginx`.
+В `App.vue` путь к аватару по умолчанию исправлен с `/assets/avatar-default.png` на `/icons/avatar-default.png`. Файл находится в `frontend/public/icons/avatar-default.png`; Vite копирует содержимое `public/` в корень production-сборки. Исправление устраняет ошибку Rollup `Failed to resolve import "/assets/avatar-default.png"`. Backend, API, схема БД и миграции не менялись. Пересобери frontend/Nginx: `docker compose -f docker-compose.local.yml up -d --build nginx`.
 
 
 ## Интерфейс 0.9.0
@@ -393,10 +462,10 @@ AI-отчёты не являются экстренной оценкой сим
 Обновление только frontend: замени папку `frontend` в существующем проекте и выполни из корня:
 
 ```bash
-docker compose up -d --no-deps --build nginx
+docker compose -f docker-compose.local.yml up -d --no-deps --build nginx
 ```
 
-Существующий `.env`, контейнеры backend и db и том PostgreSQL сохраняются. Новых миграций и зависимостей нет. Не выполняй `docker compose down -v`.
+Существующий `.env`, контейнеры backend и db и том PostgreSQL сохраняются. Новых миграций и зависимостей нет. Не выполняй `docker compose -f docker-compose.local.yml down -v`.
 
 
 ## Интерфейс 0.10.0 — Тихая оранжерея (Bio-Tech)
@@ -406,10 +475,10 @@ docker compose up -d --no-deps --build nginx
 Для обновления с работающей версии 0.8.1 или 0.9.0 замени папку `frontend` из архива, сохранив существующий проект, `.env` и Docker volumes. Выполни из корня:
 
 ```bash
-docker compose up -d --no-deps --build nginx
+docker compose -f docker-compose.local.yml up -d --no-deps --build nginx
 ```
 
-Перезагрузи страницу браузера. Новых миграций и зависимостей нет. Не выполняй `docker compose down -v`. Подробности визуального решения — в `docs/VISUAL_DESIGN.md`.
+Перезагрузи страницу браузера. Новых миграций и зависимостей нет. Не выполняй `docker compose -f docker-compose.local.yml down -v`. Подробности визуального решения — в `docs/VISUAL_DESIGN.md`.
 
 
 ## Интерфейс 0.10.1 — читаемость и плавность
@@ -419,14 +488,14 @@ docker compose up -d --no-deps --build nginx
 - Крупнопиксельное оформление боковой панели и аниме-аватар по умолчанию (без изменения данных профиля).
 - Входящая анимация страницы около 190 мс; навигация не ждёт завершения уходящей анимации. При смене периода аналитики и месяца календаря предыдущие данные остаются видимыми с индикатором загрузки до получения новых. Экспорт отключён во время обновления периода. Календарь всегда имеет шесть рядов, чтобы высота не прыгала при смене месяца.
 - Системная настройка уменьшенного движения отключает анимации.
-- Для обновления замени `frontend` из нового архива и запусти из существующей директории проекта: `docker compose up -d --no-deps --build nginx`. Backend, база данных, миграции, зависимости и конфигурация Docker не изменены.
+- Для обновления замени `frontend` из нового архива и запусти из существующей директории проекта: `docker compose -f docker-compose.local.yml up -d --no-deps --build nginx`. Backend, база данных, миграции, зависимости и конфигурация Docker не изменены.
 
 ## Интерфейс 0.10.2 — Cozette Vector
 
 - Выбранный пользователем шрифт Cozette Vector 1.30.0, Regular (400) и Bold (700), оба оригинальных файла WOFF2 включены в проект.
 - Размер основного текста и полей ввода — 26 px; заголовки, цифры и компактные элементы имеют собственные размеры. Адаптированы навигация, календарь и карточки для небольших экранов.
 - Все 66 русских букв, цифры и основные знаки пунктуации проверены в обоих начертаниях. Шрифт загружается локально без CDN.
-- Обновление: замени папку `frontend` из нового архива, сохрани текущие настройки и запусти `docker compose up -d --no-deps --build nginx`. Миграций и изменений API нет.
+- Обновление: замени папку `frontend` из нового архива, сохрани текущие настройки и запусти `docker compose -f docker-compose.local.yml up -d --no-deps --build nginx`. Миграций и изменений API нет.
 
 ## Интерфейс 0.10.4 — компактность и подсказки
 
@@ -436,14 +505,14 @@ docker compose up -d --no-deps --build nginx
 - Компактный AI-виджет на главной: статус в строке заголовка, период только при наличии отчёта. Выгрузка в аналитике — компактная панель действий CSV/JSON.
 - Обязательные поля отмечены звёздочкой; надписи «необязательно» возле необязательных полей убраны. В форме AI-отчёта описание передаваемых данных и отдельное обязательное согласие остаются видимыми; дополнительные пояснения вынесены в подсказку.
 - На небольших экранах дата начала и окончания периода не сжимаются рядом с кнопкой применения.
-- Для обновления из корня проекта пересобери только frontend/Nginx: `docker compose up -d --no-deps --build nginx`. Backend, API, БД, миграции и конфигурация Docker не менялись.
+- Для обновления из корня проекта пересобери только frontend/Nginx: `docker compose -f docker-compose.local.yml up -d --no-deps --build nginx`. Backend, API, БД, миграции и конфигурация Docker не менялись.
 
 ## Интерфейс 0.10.5 — настройки профиля
 
 - Пол: Мужской, Женский, Не указан. Старые значения `other` и `prefer_not_to_say` отображаются как «Не указан» и при сохранении профиля заменяются на `null`; без сохранения данные не меняются. API и схема БД сохраняют совместимость.
 - Часовой пояс выбирается из списка IANA (tzdb 2026c), сгруппированного по текущему UTC-смещению. Часовой пояс устройства вынесен в начало; сохранённое значение, включая UTC и старые идентификаторы IANA, сохраняется. Смещения рассчитываются браузером на текущую дату, с учётом сезонного времени.
 - Подсказка объясняет влияние часового пояса на дневник, периоды аналитики, выгрузки и отчётов, а также отображение времени измерений веса в профиле. После сохранения даты баннера обновляются.
-- Обновление: `docker compose up -d --no-deps --build nginx`. Backend, БД и миграции не менялись.
+- Обновление: `docker compose -f docker-compose.local.yml up -d --no-deps --build nginx`. Backend, БД и миграции не менялись.
 
 
 ## Безопасность аккаунта (версия 0.11.0)
@@ -500,12 +569,12 @@ SMTP_TIMEOUT_SECONDS=15
 
 ### Обновление с 0.10.5
 
-Сделай резервную копию БД до обновления. Сохрани текущий `.env`, при необходимости добавь переменные SMTP из `.env.example`. Из корня существующего проекта выполни:
+Сделай резервную копию БД до обновления. Сохрани текущий `.env`, при необходимости добавь переменные SMTP из шаблона своей среды (`.env.local.example` или `.env.prod.example`). В локальной среде из корня существующего проекта выполни:
 
 ```bash
-docker compose up -d --build
-docker compose logs migrate
-docker compose ps
+docker compose -f docker-compose.local.yml up -d --build
+docker compose -f docker-compose.local.yml logs migrate
+docker compose -f docker-compose.local.yml ps
 ```
 
-Миграция применяется автоматически. Не используй `docker compose down -v`.
+Миграция применяется автоматически. На VDS выполняй деплой через CI/CD. Не используй `docker compose -f docker-compose.local.yml down -v` или аналогичный production-вариант.

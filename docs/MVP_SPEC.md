@@ -583,44 +583,47 @@ Backend проверяет, что дата допустима, а пользо�
 
 ## 9. Docker и развёртывание
 
-### 9.1. Контейнеры
+### 9.1. Окружения и контейнеры
 
-Для production достаточно трёх контейнеров:
+- Общий фрагмент `docker-compose.common.yml` содержит настройки БД, API и одноразового сервиса миграций.
+- Локальная среда: `docker-compose.local.yml`. Постоянные контейнеры nginx, app и db.
+- Production: `docker-compose.prod.yml`. Постоянные контейнеры app и db; Nginx устанавливается и управляется на VDS отдельно.
 
-1. `nginx` — HTTPS, раздача собранного frontend и проксирование `/api/`.
-2. `app` — FastAPI и бизнес-логика.
-3. `db` — PostgreSQL с постоянным volume.
-
-Frontend собирается в статические файлы на этапе сборки Docker-образа и попадает в Nginx-образ. Отдельный постоянно работающий Node.js-контейнер в production не нужен.
+В production CI/CD собирает Vue в статику, доставляет её в webroot внешнего Nginx, а backend собирается на VDS из доставленных исходников.
 
 ### 9.2. Сеть и порты
 
-- Внешние порты публикует только Nginx: 80/443.
-- FastAPI доступен только внутри Docker-сети.
-- PostgreSQL доступен только внутри Docker-сети.
-- Для разработки можно временно публиковать порт API или БД локально, но не в production.
+- Локально контейнерный Nginx по умолчанию доступен на `127.0.0.1:10002`.
+- В production Nginx хоста принимает HTTPS и проксирует API на loopback `127.0.0.1:10002`.
+- PostgreSQL не публикуется наружу ни в одном окружении.
+- Конфигурация и TLS Nginx в production управляются отдельно, не CI/CD.
 
 ### 9.3. Постоянные данные
 
 - PostgreSQL volume.
-- Каталог или volume резервных копий.
-- TLS-сертификаты и конфигурация Nginx — согласно выбранному способу управления сертификатами.
+- Защищённые резервные копии вне основного volume.
+- Серверный `.env` с секретами не передаётся через CI.
 
 ### 9.4. Операционные команды
 
-Предусмотреть в README:
+Локальная разработка:
 
 ```bash
-docker compose build
-docker compose up -d
-docker compose logs -f app
-docker compose exec app alembic upgrade head
-docker compose down
+docker compose -f docker-compose.local.yml build
+docker compose -f docker-compose.local.yml up -d
+docker compose -f docker-compose.local.yml logs -f app
+docker compose -f docker-compose.local.yml run --rm migrate
+docker compose -f docker-compose.local.yml down
 ```
 
-Команда `docker compose down` не должна удалять volume базы. Удаление volume — отдельное осознанное действие.
+Production развёртывается через CI/CD; на VDS используется только production-файл:
 
-Миграции запускать явно при развёртывании, а не автоматически одновременно каждым экземпляром приложения.
+```bash
+docker compose -f docker-compose.prod.yml ps -a
+docker compose -f docker-compose.prod.yml logs -f app
+```
+
+Не удаляй volume базы командой `down -v` без намерения удалить данные. Миграции выполняются один раз перед запуском API.
 
 ---
 
