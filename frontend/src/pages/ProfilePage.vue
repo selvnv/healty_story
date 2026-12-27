@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ApiError } from '@/api/client'
 import AppIcon from '@/components/AppIcon.vue'
 import InfoHint from '@/components/InfoHint.vue'
+import AccountSecurity from '@/components/AccountSecurity.vue'
 import { groupTimezones } from '@/utils/timezones'
 import {
   addWeightRecord,
@@ -273,7 +274,7 @@ onMounted(load)
           <p v-if="records.length >= 50" class="field-help weight-limit-note">Показаны последние 50 измерений.</p>
         </section>
 
-
+        <AccountSecurity />
       </div>
     </div>
   </section>

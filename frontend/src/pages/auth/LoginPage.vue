@@ -1,10 +1,16 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { computed, ref } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { ApiError } from '@/api/client'
 import { signIn } from '@/auth'
 
 const router = useRouter()
+const route = useRoute()
+const notice = computed(() => (({
+  'password-changed': 'Пароль изменён. Войди с новым паролем.',
+  'account-deleted': 'Аккаунт и его данные удалены.',
+  'password-reset': 'Пароль восстановлен. Войди с новым паролем.',
+} as Record<string, string>)[String(route.query.notice)] ?? ''))
 const email = ref('')
 const password = ref('')
 const loading = ref(false)
@@ -44,6 +50,7 @@ async function submit(): Promise<void> {
       <h2>Войти в Health Tracker</h2>
       <p class="auth-description">Продолжи вести дневник своего состояния.</p>
 
+      <p v-if="notice" class="auth-info" role="status">{{ notice }}</p>
       <form class="auth-form" @submit.prevent="submit">
         <label class="auth-field">
           <span>Email <span class="required-mark" aria-hidden="true">*</span></span>
@@ -59,6 +66,7 @@ async function submit(): Promise<void> {
         </button>
       </form>
 
+      <p class="auth-switch"><RouterLink to="/forgot-password">Забыли пароль?</RouterLink></p>
       <p class="auth-switch">Первый запуск? <RouterLink to="/register">Создать аккаунт</RouterLink></p>
       <p class="auth-privacy">Твои записи доступны только после авторизации.</p>
     </div>

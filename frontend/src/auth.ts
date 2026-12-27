@@ -46,3 +46,10 @@ export async function signOut(): Promise<void> {
   currentUser.value = null
   authInitialized.value = true
 }
+
+// Used after successful credential changes and account deletion, when the
+// server has already invalidated every session and cleared the cookies.
+export function clearLocalAuth(): void {
+  currentUser.value = null
+  authInitialized.value = true
+}

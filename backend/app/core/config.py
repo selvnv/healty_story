@@ -1,6 +1,8 @@
 from functools import lru_cache
+from typing import Literal
+from urllib.parse import urlsplit
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -19,6 +21,20 @@ class Settings(BaseSettings):
     ai_model: str = ""
     ai_timeout_seconds: int = Field(default=60, ge=5, le=180)
     ai_max_comment_chars: int = Field(default=300, ge=100, le=1500)
+
+    # Optional email recovery; no mail service is needed for normal login.
+    app_public_url: str = ""
+    smtp_host: str = ""
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_transport: Literal["starttls", "ssl"] = "starttls"
+    smtp_username: str = ""
+    smtp_password: SecretStr = SecretStr("")
+    smtp_from: str = ""
+    smtp_timeout_seconds: int = Field(default=15, ge=3, le=60)
+
+    @property
+    def email_recovery_available(self) -> bool:
+        return bool(self.smtp_host and self.smtp_from and self.app_public_url)
 
     # Replace this in every real deployment. It signs CSRF tokens;
     # session identifiers themselves are random and stored only as hashes.
@@ -51,6 +67,25 @@ class Settings(BaseSettings):
         ):
             raise ValueError("AI_API_BASE_URL must be a base HTTP(S) URL without credentials, query or fragment")
         return value.rstrip("/")
+
+    @model_validator(mode="after")
+    def validate_mail_settings(self):
+        if self.app_public_url:
+            parsed = urlsplit(self.app_public_url)
+            if (parsed.scheme not in {"http", "https"} or not parsed.hostname
+                or parsed.username or parsed.password or parsed.path not in {"", "/"}
+                or parsed.query or parsed.fragment):
+                raise ValueError("APP_PUBLIC_URL must be an HTTP(S) origin without path, credentials or query")
+            if parsed.scheme != "https" and (
+                self.app_environment.lower() == "production" or parsed.hostname not in {"localhost", "127.0.0.1", "::1"}
+            ):
+                raise ValueError("APP_PUBLIC_URL must use HTTPS except for local development")
+            self.app_public_url = self.app_public_url.rstrip("/")
+        if self.smtp_host and not self.email_recovery_available:
+            raise ValueError("Configure SMTP_FROM and APP_PUBLIC_URL with SMTP_HOST")
+        if bool(self.smtp_username) != bool(self.smtp_password.get_secret_value()):
+            raise ValueError("Configure SMTP_USERNAME and SMTP_PASSWORD together")
+        return self
 
     @model_validator(mode="after")
     def validate_production_security(self):

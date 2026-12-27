@@ -14,4 +14,4 @@ def test_liveness_returns_ok() -> None:
 def test_root_describes_api() -> None:
     response = client.get("/")
     assert response.status_code == 200
-    assert response.json()["version"] == "0.6.0"
+    assert response.json()["version"] == "0.11.0"

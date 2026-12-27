@@ -5,6 +5,7 @@ import HistoryPage from '@/pages/HistoryPage.vue'
 import JournalEntryPage from '@/pages/JournalEntryPage.vue'
 import LoginPage from '@/pages/auth/LoginPage.vue'
 import RegisterPage from '@/pages/auth/RegisterPage.vue'
+import RecoveryPage from '@/pages/auth/RecoveryPage.vue'
 import ProfilePage from '@/pages/ProfilePage.vue'
 import AnalyticsPage from '@/pages/AnalyticsPage.vue'
 import { currentUser, initializeAuth } from '@/auth'
@@ -16,6 +17,9 @@ const router = createRouter({
   },
   routes: [
     { path: '/login', name: 'login', component: LoginPage, meta: { guestOnly: true } },
+    { path: '/forgot-password', name: 'forgot-password', component: RecoveryPage, props: { mode: 'request' } },
+    { path: '/reset-password', name: 'reset-password', component: RecoveryPage, props: { mode: 'reset' } },
+    { path: '/verify-email', name: 'verify-email', component: RecoveryPage, props: { mode: 'verify' } },
     { path: '/register', name: 'register', component: RegisterPage, meta: { guestOnly: true } },
     { path: '/', name: 'home', component: DashboardPage, meta: { requiresAuth: true } },
     { path: '/profile', name: 'profile', component: ProfilePage, meta: { requiresAuth: true } },
