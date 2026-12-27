@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ApiError } from '@/api/client'
 import AppIcon from '@/components/AppIcon.vue'
 import InfoHint from '@/components/InfoHint.vue'
+import { groupTimezones } from '@/utils/timezones'
 import {
   addWeightRecord,
   getProfile,
@@ -13,8 +14,10 @@ import {
   type WeightRecord,
 } from '@/api/profile'
 
+const emit = defineEmits<{ 'timezone-changed': [] }>()
+
 const profile = reactive<{
-  gender: Gender
+  gender: Extract<Gender, 'male' | 'female' | null>
   birth_date: string
   health_conditions: string
   timezone: string
@@ -34,9 +37,10 @@ const deletingId = ref<string | null>(null)
 const error = ref('')
 const success = ref('')
 const weightError = ref('')
-const timezoneDetectedFromBrowser = ref(false)
+const savedTimezone = ref('UTC')
 
 const localTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+const timezoneGroups = computed(() => groupTimezones(savedTimezone.value, localTimezone))
 const latestWeight = computed(() => records.value[0] ?? null)
 const now = new Date()
 const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
@@ -56,7 +60,7 @@ function formatDateTime(value: string): string {
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
-    timeZone: profile.timezone,
+    timeZone: savedTimezone.value,
   }
   try {
     return new Intl.DateTimeFormat('ru-RU', options).format(new Date(value))
@@ -70,12 +74,12 @@ async function load(): Promise<void> {
   error.value = ''
   try {
     const [savedProfile, savedWeights] = await Promise.all([getProfile(), getWeightRecords()])
-    profile.gender = savedProfile.gender
+    profile.gender = savedProfile.gender === 'male' || savedProfile.gender === 'female' ? savedProfile.gender : null
     profile.birth_date = savedProfile.birth_date ?? ''
     profile.health_conditions = savedProfile.health_conditions ?? ''
-    // A brand-new account starts with UTC; show the browser's local zone until the user saves.
-    timezoneDetectedFromBrowser.value = savedProfile.timezone === 'UTC' && localTimezone !== 'UTC'
-    profile.timezone = timezoneDetectedFromBrowser.value ? localTimezone : savedProfile.timezone
+    // UTC is a valid explicit setting; never replace the saved zone with the browser zone.
+    savedTimezone.value = savedProfile.timezone
+    profile.timezone = savedProfile.timezone
     records.value = savedWeights
   } catch (reason) {
     error.value = errorMessage(reason, 'Не удалось загрузить профиль')
@@ -93,10 +97,12 @@ async function submitProfile(): Promise<void> {
       gender: profile.gender,
       birth_date: profile.birth_date || null,
       health_conditions: profile.health_conditions.trim() || null,
-      timezone: profile.timezone.trim(),
+      timezone: profile.timezone,
     })
+    const timezoneChanged = savedTimezone.value !== saved.timezone
+    savedTimezone.value = saved.timezone
     profile.timezone = saved.timezone
-    timezoneDetectedFromBrowser.value = false
+    if (timezoneChanged) emit('timezone-changed')
     success.value = 'Профиль сохранён'
   } catch (reason) {
     error.value = errorMessage(reason, 'Не удалось сохранить профиль')
@@ -172,11 +178,9 @@ onMounted(load)
           <label class="profile-field">
             <span>Пол</span>
             <select v-model="profile.gender">
-              <option :value="null">Не указывать</option>
-              <option value="female">Женский</option>
               <option value="male">Мужской</option>
-              <option value="other">Другой</option>
-              <option value="prefer_not_to_say">Не хочу указывать</option>
+              <option value="female">Женский</option>
+              <option :value="null">Не указан</option>
             </select>
           </label>
 
@@ -199,10 +203,13 @@ onMounted(load)
           <div class="profile-field">
             <div class="heading-with-hint">
               <label for="profile-timezone">Часовой пояс <span class="required-mark" aria-hidden="true">*</span></label>
-              <InfoHint label="Часовой пояс" text="Формат IANA, например Europe/Helsinki или Europe/Moscow. Используется для определения сегодняшней даты." />
+              <InfoHint label="Часовой пояс" text="Определяет, когда начинается новый день в дневнике. Влияет на расчёт периодов статистики и отображение времени измерений веса. Даты ранее сохранённых записей не меняются." />
             </div>
-            <input id="profile-timezone" v-model="profile.timezone" type="text" maxlength="64" placeholder="Europe/Helsinki" required />
-            <small v-if="timezoneDetectedFromBrowser" class="timezone-detected-note">Часовой пояс подставлен из настроек браузера. Сохрани профиль, чтобы закрепить его за аккаунтом.</small>
+            <select id="profile-timezone" v-model="profile.timezone" required>
+              <optgroup v-for="group in timezoneGroups" :key="group.label" :label="group.label">
+                <option v-for="option in group.options" :key="option.value" :value="option.value">{{ option.label }}</option>
+              </optgroup>
+            </select>
           </div>
 
           <button class="primary-button profile-save-button" type="submit" :disabled="savingProfile">

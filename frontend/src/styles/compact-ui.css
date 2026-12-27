@@ -150,3 +150,6 @@
   .analytics-custom-period input,
   .reports-custom-period input { font-size: 14px; }
 }
+
+/* Long IANA zone names must not expand the profile card on a narrow screen. */
+#profile-timezone { min-width: 0; max-width: 100%; }

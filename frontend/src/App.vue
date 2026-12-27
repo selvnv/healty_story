@@ -12,6 +12,7 @@ const apiStatus = ref<'checking' | 'ready' | 'unavailable'>('checking')
 const signingOut = ref(false)
 const logoutError = ref('')
 const todayDate = ref('')
+const timezoneRevision = ref(0)
 const isDashboard = computed(() => route.name === 'home')
 
 const navigation = [
@@ -50,7 +51,7 @@ async function logout(): Promise<void> {
 
 // Keep one shared banner; refresh the date and API status without clearing them
 // on each navigation. The journal's local date follows the user's profile.
-watch([() => currentUser.value?.id, () => route.name], ([userId], previous, onCleanup) => {
+watch([() => currentUser.value?.id, () => route.name, timezoneRevision], ([userId], previous, onCleanup) => {
   let active = true
   onCleanup(() => { active = false })
   if (!userId) {
@@ -132,7 +133,7 @@ watch([() => currentUser.value?.id, () => route.name], ([userId], previous, onCl
       <main class="main-content" :class="{ 'auth-main-content': !currentUser }">
         <RouterView v-slot="{ Component, route: renderedRoute }">
           <Transition name="page">
-            <component :is="Component" :key="renderedRoute.path" />
+            <component :is="Component" :key="renderedRoute.path" @timezone-changed="timezoneRevision++" />
           </Transition>
         </RouterView>
       </main>
