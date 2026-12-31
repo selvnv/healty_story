@@ -72,11 +72,22 @@ jobs:
           echo "Check files and directories"
           # Проверка каталогов для деплоя и файла .env
           ssh deploy-vds "
-            test -d '$DEPLOY_BACKEND_CATALOG' &&
-            test -w '$DEPLOY_BACKEND_CATALOG' &&
-            test -f '$DEPLOY_BACKEND_CATALOG/.env' &&
-            test -d '$DEPLOY_STATIC_CATALOG' &&
-            test -w '$DEPLOY_STATIC_CATALOG'
+            test -d '$DEPLOY_BACKEND_CATALOG' ||
+              { echo 'ERROR: Backend directory does not exist'; exit 1; }
+
+            test -w '$DEPLOY_BACKEND_CATALOG' ||
+              { echo 'ERROR: Backend directory is not writable'; exit 1; }
+
+            test -f '$DEPLOY_BACKEND_CATALOG/.env' ||
+              { echo 'ERROR: .env file does not exist or is not a regular file'; exit 1; }
+
+            test -d '$DEPLOY_STATIC_CATALOG' ||
+              { echo 'ERROR: Static directory does not exist'; exit 1; }
+
+            test -w '$DEPLOY_STATIC_CATALOG' ||
+              { echo 'ERROR: Static directory is not writable'; exit 1; }
+
+            echo 'All checks passed'
           "
 
           echo "Sync backend sources"
