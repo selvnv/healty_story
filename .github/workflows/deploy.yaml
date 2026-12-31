@@ -65,14 +65,9 @@ jobs:
               User $VPS_USER
               IdentityFile ~/.ssh/github_deploy
               IdentitiesOnly yes
-              StrictHostKeyChecking yes
-              BatchMode yes
-              ConnectTimeout 15
           EOF
 
           chmod 600 ~/.ssh/config
-
-          ssh -G deploy-vds | grep -E '^(hostname|port|user|identityfile|addressfamily|proxycommand|proxyjump) '
 
           echo "Check files and directories"
           # Проверка каталогов для деплоя и файла .env
