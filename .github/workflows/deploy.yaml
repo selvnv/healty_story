@@ -50,8 +50,6 @@ jobs:
         run: |
           set -euo pipefail
 
-          echo "$VPS_HOST"
-
           mkdir -p ~/.ssh/
           chmod 700 ~/.ssh
           echo "$VPS_SSH_PRIVATE_KEY" > ~/.ssh/github_deploy
@@ -62,7 +60,7 @@ jobs:
           cat > ~/.ssh/config <<EOF
           Host deploy-vds
               HostName $VPS_HOST
-              Port ${VPS_PORT}
+              Port $VPS_PORT
               User $VPS_USER
               IdentityFile ~/.ssh/github_deploy
               IdentitiesOnly yes
