@@ -50,6 +50,8 @@ jobs:
         run: |
           set -euo pipefail
 
+          echo "$VPS_HOST"
+
           mkdir -p ~/.ssh/
           chmod 700 ~/.ssh
           echo "$VPS_SSH_PRIVATE_KEY" > ~/.ssh/github_deploy
