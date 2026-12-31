@@ -54,8 +54,9 @@ jobs:
           chmod 700 ~/.ssh
           echo "$VPS_SSH_PRIVATE_KEY" > ~/.ssh/github_deploy
           chmod 600 ~/.ssh/github_deploy
-          ssh-keyscan -p $VPS_PORT $VPS_HOST >> ~/.ssh/known_hosts
+          ssh-keyscan -p 22 unlogic.online >> ~/.ssh/known_hosts
 
+          echo "Create ssh config"
           # Создание конфига подключения по ssh для упрощения дальнейших ssh-команд
           cat > ~/.ssh/config <<EOF
           Host deploy-vds
@@ -71,6 +72,7 @@ jobs:
 
           chmod 600 ~/.ssh/config
 
+          echo "Check files and directories"
           # Проверка каталогов для деплоя и файла .env
           ssh deploy-vds "
             test -d '$DEPLOY_BACKEND_CATALOG' &&
@@ -80,6 +82,7 @@ jobs:
             test -w '$DEPLOY_STATIC_CATALOG'
           "
 
+          echo "Sync backend sources"
           # Синхронизация исходного кода backend
           rsync -rtvzO --delete \
             --exclude='.env' \
