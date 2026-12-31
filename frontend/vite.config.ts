@@ -13,7 +13,8 @@ export default defineConfig({
     host: '0.0.0.0',
     port: 5173,
     proxy: {
-      '/api': { target: 'http://127.0.0.1:8000', changeOrigin: true },
+      // Keep the browser Host (including :5173) for backend CSRF validation.
+      '/api': { target: 'http://127.0.0.1:10002', changeOrigin: false },
     },
   },
 })

@@ -20,9 +20,9 @@ COPY migrations ./migrations
 COPY alembic.ini ./alembic.ini
 
 USER app
-EXPOSE 8000
+EXPOSE 10002
 
 HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=5 \
-  CMD curl --fail --silent http://127.0.0.1:8000/api/v1/health/live || exit 1
+  CMD curl --fail --silent http://127.0.0.1:10002/api/v1/health/live || exit 1
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "10002"]

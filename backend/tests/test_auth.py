@@ -1,3 +1,5 @@
+import pytest
+
 from app.core.config import settings
 
 
@@ -160,7 +162,8 @@ def test_auth_rejects_cross_origin_state_change(client):
     assert response.status_code == 403
 
 
-def test_auth_accepts_same_origin_when_request_uses_non_default_port(client):
+@pytest.mark.parametrize("port", [10002, 5173])
+def test_auth_accepts_same_origin_when_request_uses_non_default_port(client, port):
     """The reverse proxy must preserve Host's port for CSRF Origin checks."""
     csrf = get_csrf(client)
     response = client.post(
@@ -168,8 +171,8 @@ def test_auth_accepts_same_origin_when_request_uses_non_default_port(client):
         json={"email": "local@example.com", "password": "correct-horse-battery"},
         headers={
             **auth_headers(csrf),
-            "Host": "localhost:8080",
-            "Origin": "http://localhost:8080",
+            "Host": f"localhost:{port}",
+            "Origin": f"http://localhost:{port}",
         },
     )
     assert response.status_code == 201

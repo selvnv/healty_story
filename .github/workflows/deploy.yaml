@@ -1,0 +1,123 @@
+name: Deploy Health Tracker
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: health-tracker-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+
+      - name: Build frontend
+        working-directory: frontend
+        run: |
+          npm install
+          npm run build
+          test -s dist/index.html
+
+      - name: Deploy via SSH
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_PRIVATE_KEY: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
+          DEPLOY_BACKEND_CATALOG: ${{ secrets.DEPLOY_BACKEND_CATALOG }}
+          DEPLOY_STATIC_CATALOG: ${{ secrets.DEPLOY_STATIC_CATALOG }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mkdir -p ~/.ssh/
+          chmod 700 ~/.ssh
+          echo "$VPS_SSH_PRIVATE_KEY" > ~/.ssh/github_deploy
+          chmod 600 ~/.ssh/github_deploy
+          ssh-keyscan -p $VPS_PORT $VPS_HOST >> ~/.ssh/known_hosts
+
+          # Создание конфига подключения по ssh для упрощения дальнейших ssh-команд
+          cat > ~/.ssh/config <<EOF
+          Host deploy-vds
+              HostName $VPS_HOST
+              Port ${VPS_PORT}
+              User $VPS_USER
+              IdentityFile ~/.ssh/github_deploy
+              IdentitiesOnly yes
+              StrictHostKeyChecking yes
+              BatchMode yes
+              ConnectTimeout 15
+          EOF
+
+          chmod 600 ~/.ssh/config
+
+          # Проверка каталогов для деплоя и файла .env
+          ssh deploy-vds "
+            test -d '$DEPLOY_BACKEND_CATALOG' &&
+            test -w '$DEPLOY_BACKEND_CATALOG' &&
+            test -f '$DEPLOY_BACKEND_CATALOG/.env' &&
+            test -d '$DEPLOY_STATIC_CATALOG' &&
+            test -w '$DEPLOY_STATIC_CATALOG'
+          "
+
+          # Синхронизация исходного кода backend
+          rsync -rtvzO --delete \
+            --exclude='.env' \
+            --exclude='.env.*' \
+            backend/ "deploy-vds:$DEPLOY_BACKEND_CATALOG/backend/"
+
+          # Синхронизация Compose-файлов
+          rsync -rtvzO \
+            docker-compose.common.yml \
+            docker-compose.prod.yml \
+            "deploy-vds:$DEPLOY_BACKEND_CATALOG/"
+
+          # Сборка и обновление приложения
+          ssh deploy-vds "cd '$DEPLOY_BACKEND_CATALOG' && bash -se" <<'REMOTE'
+          docker compose -f docker-compose.prod.yml config --quiet
+          docker compose -f docker-compose.prod.yml build app
+          docker compose -f docker-compose.prod.yml up -d --wait db
+
+          app_id=$(docker compose -f docker-compose.prod.yml ps -q app)
+          if [[ -n "$app_id" ]]; then
+            docker compose -f docker-compose.prod.yml stop app
+          fi
+
+          docker compose -f docker-compose.prod.yml run --rm --no-deps -T migrate </dev/null
+          docker compose -f docker-compose.prod.yml up -d --no-deps --no-build --wait app
+          REMOTE
+
+          # Проверить публичный API (готовность приложения)
+          curl -fsS --max-time 20 "https://$VPS_HOST/api/v1/health/ready"
+
+          # Обновление статических ресурсов frontend
+          rsync -rtvzO \
+            --exclude='/index.html' \
+            frontend/dist/ "deploy-vds:$DEPLOY_STATIC_CATALOG/"
+
+          # Обновление index.html после загрузки ресурсов
+          rsync -rtvzO \
+            frontend/dist/index.html "deploy-vds:$DEPLOY_STATIC_CATALOG/"
+
+          # Проверить отдачу фронтенда
+          curl -fsS --max-time 20 -o /dev/null "https://$VPS_HOST/"

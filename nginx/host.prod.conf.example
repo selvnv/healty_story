@@ -1,0 +1,42 @@
+# Include these directives inside an HTTPS server block. Configure the domain,
+# TLS certificates and HTTP->HTTPS redirect separately. Nginx must be able to
+# read the static files and reach the loopback port of the backend on the host.
+# For a host-networked Nginx container, use the corresponding mounted webroot.
+# The paths and domain below are examples; adjust them to your infrastructure.
+# server_name tracker.example.com;
+
+root /var/www/health-tracker;
+index index.html;
+
+# Recommended if these are not already set in the server or HTTP configuration.
+# Preserve all inherited security headers (such as HSTS) if adding these locally.
+# add_header X-Content-Type-Options nosniff always;
+# add_header Referrer-Policy strict-origin-when-cross-origin always;
+# add_header X-Frame-Options DENY always;
+
+location /api/ {
+    # Match the published API_PORT (default 10002). Do not add a trailing slash.
+    # Preserve the /api/... prefix and the browser's original Host for CSRF.
+    proxy_pass http://127.0.0.1:10002;
+    proxy_http_version 1.1;
+    # Never cache personal health/account API responses in the reverse proxy.
+    proxy_cache off;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_connect_timeout 5s;
+    proxy_send_timeout 210s;
+    proxy_read_timeout 210s;
+}
+
+# Reload HTML after a deployment; assets managed by frontend build.
+location = /index.html {
+    expires -1;
+    try_files $uri =404;
+}
+
+# Vue Router history mode; also serves static assets.
+location / {
+    try_files $uri $uri/ /index.html;
+}
