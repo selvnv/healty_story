@@ -56,6 +56,9 @@ jobs:
           chmod 600 ~/.ssh/github_deploy
           ssh-keyscan -p $VPS_PORT $VPS_HOST >> ~/.ssh/known_hosts
 
+          echo "System DNS resolution:"
+          getent ahosts "$VPS_HOST"
+
           echo "Create ssh config"
           # Создание конфига подключения по ssh для упрощения дальнейших ssh-команд
           cat > ~/.ssh/config <<EOF
